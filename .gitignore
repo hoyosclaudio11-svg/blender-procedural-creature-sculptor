@@ -1,0 +1,13 @@
+# Heavy regenerated binary outputs (rebuilt locally in ~2-3 min via run_sculptor.bat)
+**/output/*.blend
+**/output/*.blend1
+**/output/*.glb
+**/output/*.mp4
+**/output/*.png
+*.blend1
+
+# Python / OS caches
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
