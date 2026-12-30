@@ -408,6 +408,169 @@ def sculpt_highpoly_numpy(hp_obj, style="chitin", crease_str=0.0058, detail_str=
     mesh.update()
 
 
+def carve_sdf_cavities(hp_obj, cavities, sym=True):
+    """
+    Carves real recessed anatomical hollows (eye sockets, nasal cavities, cheek hollows, grooves)
+    into a high-poly mesh using smooth ellipsoidal SDF fields.
+    cavities: list of (center_vec, radii_xyz, depth_m)
+    """
+    mesh = hp_obj.data
+    n_verts = len(mesh.vertices)
+    coords = np.empty(n_verts * 3, dtype=np.float32)
+    mesh.vertices.foreach_get('co', coords)
+    coords = coords.reshape((n_verts, 3))
+    normals = np.empty(n_verts * 3, dtype=np.float32)
+    mesh.vertices.foreach_get('normal', normals)
+    normals = normals.reshape((n_verts, 3))
+
+    disp = np.zeros(n_verts, dtype=np.float32)
+    entries = []
+    for c, rad, depth in cavities:
+        entries.append((Vector(c), rad, depth))
+        if sym and abs(c[0]) > 1e-4:
+            entries.append((Vector((-c[0], c[1], c[2])), rad, depth))
+
+    for c, rad, depth in entries:
+        rx, ry, rz = rad
+        dx = (coords[:, 0] - c.x) / max(rx, 1e-4)
+        dy = (coords[:, 1] - c.y) / max(ry, 1e-4)
+        dz = (coords[:, 2] - c.z) / max(rz, 1e-4)
+        d2 = dx*dx + dy*dy + dz*dz
+        mask = d2 < 1.0
+        if np.any(mask):
+            w = 1.0 - d2[mask]
+            w = w * w
+            disp[mask] -= depth * w
+
+    mesh.vertices.foreach_set('co', (coords + normals * disp[:, None]).ravel())
+    mesh.update()
+
+
+def create_dark_arena_floor(col, radius=7.5, tint=(0.014, 0.016, 0.020), puddle_wetness=0.65):
+    """Creates a grounded wet dark basalt boss-arena floor at Z=0 so shadows & reflections anchor the boss!"""
+    bm = bmesh.new()
+    bmesh.ops.create_circle(bm, cap_ends=True, segments=64, radius=radius)
+    m = bpy.data.meshes.new("BossArena_Floor_Mesh")
+    bm.to_mesh(m); bm.free()
+    obj = bpy.data.objects.new("BossArena_Floor", m)
+    link_to_collection(obj, col)
+    set_smooth(obj)
+
+    mat = bpy.data.materials.new("BossArena_Floor_Mat")
+    nt, bsdf, _ = get_bsdf(mat)
+    tc = nt.nodes.new('ShaderNodeTexCoord'); tc.location = (-1200, 0)
+
+    # Stone slab & cracked puddle wetness pattern
+    puddle = nt.nodes.new('ShaderNodeTexNoise'); puddle.noise_type = 'FBM'
+    puddle.inputs['Scale'].default_value = 1.6; puddle.inputs['Detail'].default_value = 8.0
+    puddle.inputs['Roughness'].default_value = 0.62; puddle.location = (-900, 220)
+    nt.links.new(tc.outputs['Object'], puddle.inputs['Vector'])
+
+    cr = nt.nodes.new('ShaderNodeValToRGB'); cr.location = (-560, 260)
+    cr.color_ramp.elements[0].position = 0.25; cr.color_ramp.elements[0].color = (tint[0]*0.45, tint[1]*0.45, tint[2]*0.45, 1.0)
+    cr.color_ramp.elements[1].position = 0.78; cr.color_ramp.elements[1].color = (tint[0]*1.8,  tint[1]*1.8,  tint[2]*1.8,  1.0)
+    nt.links.new(puddle.outputs['Fac'], cr.inputs['Fac'])
+    nt.links.new(cr.outputs['Color'], bsdf.inputs['Base Color'])
+
+    # Wet puddles reflect the boss's glow & rim lights!
+    rr = nt.nodes.new('ShaderNodeValToRGB'); rr.location = (-560, 20)
+    rr.color_ramp.elements[0].position = 0.30; rr.color_ramp.elements[0].color = (0.06, 0.06, 0.06, 1.0)
+    rr.color_ramp.elements[1].position = 0.68; rr.color_ramp.elements[1].color = (0.62, 0.62, 0.62, 1.0)
+    nt.links.new(puddle.outputs['Fac'], rr.inputs['Fac'])
+    nt.links.new(rr.outputs['Color'], bsdf.inputs['Roughness'])
+
+    bsdf.inputs['Specular IOR Level'].default_value = 0.65
+    bsdf.inputs['Coat Weight'].default_value = puddle_wetness
+    bsdf.inputs['Coat Roughness'].default_value = 0.08
+
+    stone = nt.nodes.new('ShaderNodeTexNoise'); stone.noise_type = 'RIDGED_MULTIFRACTAL'
+    stone.inputs['Scale'].default_value = 6.5; stone.inputs['Detail'].default_value = 9.0
+    stone.location = (-900, -240)
+    nt.links.new(tc.outputs['Object'], stone.inputs['Vector'])
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.25; bump.inputs['Distance'].default_value = 0.02
+    bump.location = (-460, -240)
+    nt.links.new(stone.outputs['Fac'], bump.inputs['Height'])
+    nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+
+    obj.data.materials.clear(); obj.data.materials.append(mat)
+    return obj
+
+
+def create_tattered_shroud_strips(strips_spec, name, col, seed=42):
+    """
+    Creates layered ragged dark cloth / burial shroud strips with torn jagged tips and organic folds.
+    strips_spec: list of dicts { 'top': Vector, 'bot': Vector, 'width_top': float, 'width_bot': float,
+                                 'side_dir': Vector, 'out_dir': Vector, 'arch': float, 'bone': str, 'sym': bool }
+    Returns (obj, vert_bone_list) for clean armature skinning.
+    """
+    rng = np.random.default_rng(seed)
+    bm = bmesh.new()
+    vert_bones = []
+
+    expanded = []
+    for sp in strips_spec:
+        expanded.append((sp, 1.0))
+        if sp.get("sym", False) and abs(sp["top"].x) > 1e-4:
+            sp_m = dict(sp)
+            sp_m["top"] = mirror_vec(sp["top"])
+            sp_m["bot"] = mirror_vec(sp["bot"])
+            sp_m["side_dir"] = Vector((-sp["side_dir"].x, sp["side_dir"].y, sp["side_dir"].z))
+            sp_m["out_dir"] = Vector((-sp["out_dir"].x, sp["out_dir"].y, sp["out_dir"].z))
+            if sp["bone"].endswith(".L"):
+                sp_m["bone"] = sp["bone"][:-2] + ".R"
+            elif sp["bone"].endswith(".R"):
+                sp_m["bone"] = sp["bone"][:-2] + ".L"
+            expanded.append((sp_m, -1.0))
+
+    rows = 11
+    cols = 6
+    for idx, (sp, sgn) in enumerate(expanded):
+        top, bot = sp["top"], sp["bot"]
+        wt, wb = sp["width_top"], sp["width_bot"]
+        sdir = sp["side_dir"].normalized()
+        odir = sp["out_dir"].normalized()
+        arch = sp.get("arch", 0.04)
+        bname = sp["bone"]
+        # Random torn lengths at the bottom edge of each column!
+        tear_v = [float(rng.uniform(0.76, 1.06)) for _ in range(cols)]
+        phase = float(rng.uniform(0.0, 6.28))
+
+        grid = []
+        for r in range(rows):
+            v = r / float(rows - 1)
+            row_verts = []
+            for c in range(cols):
+                u = (c / float(cols - 1)) - 0.5
+                v_eff = v * (1.0 - (1.0 - tear_v[c]) * (v ** 1.5))
+                w_cur = wt * (1.0 - v_eff) + wb * v_eff
+                p = top.lerp(bot, v_eff)
+                # Natural billow arch + vertical drapery pleats + subtle edge fray
+                pleat = 0.016 * math.sin(u * 10.5 + phase) * (0.25 + 0.75 * v_eff)
+                billow = arch * math.sin(v_eff * math.pi * 0.85) + 0.025 * (v_eff ** 2)
+                p = p + sdir * (u * w_cur) + odir * (billow + pleat)
+                bv = bm.verts.new(p)
+                row_verts.append(bv)
+                vert_bones.append((bname, v_eff))
+            grid.append(row_verts)
+
+        for r in range(rows - 1):
+            for c in range(cols - 1):
+                bm.faces.new((grid[r][c], grid[r][c+1], grid[r+1][c+1], grid[r+1][c]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(m); bm.free()
+    obj = bpy.data.objects.new(name, m)
+    link_to_collection(obj, col)
+    set_smooth(obj)
+
+    # Give subtle real cloth thickness so rim lights catch torn edges cleanly!
+    sol = obj.modifiers.new("ClothThickness", 'SOLIDIFY')
+    sol.thickness = 0.005
+    sol.offset = 0.0
+    return obj, vert_bones
+
+
 # ==============================================================================
 # WATERTIGHT LOW-POLY CAGE + CONTINUOUS UVs + CYCLES AO & NORMAL BAKING
 # ==============================================================================
@@ -580,10 +743,12 @@ def bio_breath(phase):
 
 def render_boss_pack_outputs(name, body_obj, arm_obj, export_objs, out_dir, col_studio,
                              cam_target, cam_dist, cam_z, cam_base_ang=20.0, cam_lens=44.0,
-                             total_frames=120, fps=24, mp4_res=720, hero_frame=74):
+                             total_frames=120, fps=24, mp4_res=720, hero_frame=74,
+                             closeup_cam=None, still_samples=42, still_res=960):
     """
     Sets up cinematic orbiting camera, saves animated .blend, exports animated .glb,
-    renders 120-frame @ 24fps MP4 with REAL Motion Blur (EEVEE), and renders 2 Cycles Hero Stills!
+    renders 120-frame @ 24fps MP4 with REAL Motion Blur (EEVEE), and renders 2-3 Cycles Hero Stills
+    (including optional dramatic Close-Up portrait)!
     """
     scene = bpy.context.scene
     scene.frame_start = 1
@@ -668,20 +833,20 @@ def render_boss_pack_outputs(name, body_obj, arm_obj, export_objs, out_dir, col_
     bpy.ops.render.render(animation=True)
     log(name, f"MP4 rendered in {time.time()-t0:.1f}s!")
 
-    # Render 2 crisp Cycles Hero Stills (Idle frame 12 + Peak Boss Action frame!)
+    # Render crisp Cycles Hero Stills (Idle + Action + optional dramatic Close-Up!)
     # Keep RenderSubsurf at 0 and disable motion blur for sharp stills & zero OOM risk.
     if sub_mod:
         sub_mod.render_levels = 0
     scene.render.use_motion_blur = False
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
-    scene.cycles.samples = 28
+    scene.cycles.samples = still_samples
     scene.cycles.use_denoising = True
     if hasattr(scene.render.image_settings, "media_type"):
         scene.render.image_settings.media_type = 'IMAGE'
     scene.render.image_settings.file_format = 'PNG'
-    scene.render.resolution_x = 800
-    scene.render.resolution_y = 800
+    scene.render.resolution_x = still_res
+    scene.render.resolution_y = still_res
 
     for label, kf in (("01_idle", 12), ("02_action", hero_frame)):
         scene.frame_set(kf)
@@ -689,6 +854,22 @@ def render_boss_pack_outputs(name, body_obj, arm_obj, export_objs, out_dir, col_
         scene.render.filepath = p
         bpy.ops.render.render(write_still=True)
         log(name, f"Rendered Cycles hero still -> {p}")
+
+    if closeup_cam is not None:
+        cu_pos, cu_tgt, cu_lens, cu_frame = closeup_cam
+        cu_data = bpy.data.cameras.new("CloseUpCam")
+        cu_data.lens = cu_lens
+        cu_obj = bpy.data.objects.new("CloseUpCam", cu_data)
+        cu_obj.location = Vector(cu_pos)
+        cu_obj.rotation_euler = (Vector(cu_tgt) - cu_obj.location).to_track_quat('-Z', 'Y').to_euler()
+        link_to_collection(cu_obj, col_studio)
+        scene.camera = cu_obj
+        scene.frame_set(cu_frame)
+        p_cu = os.path.join(out_dir, f"{name}_preview_00_closeup.png")
+        scene.render.filepath = p_cu
+        bpy.ops.render.render(write_still=True)
+        log(name, f"Rendered Cycles CLOSE-UP still -> {p_cu}")
+        scene.camera = cam_obj
 
     if sub_mod:
         sub_mod.render_levels = orig_sub

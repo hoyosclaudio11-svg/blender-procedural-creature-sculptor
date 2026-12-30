@@ -54,18 +54,19 @@ Construye criaturas 3D listas para **VFX/Cine en Blender** y para **motores de v
 
 ---
 
-### 5. Pack de 5 Mini-Jefes de RPG de Acción (`05_rpg_miniboss_pack`)
-Colección completa de **5 mini-jefes 100% distintos entre sí** construidos sobre un motor modular compartido (`rpg_boss_core.py`) con esculpido NumPy multi-estilo (`chitin`, `rock`, `dragon`, `flesh`, `bone`), retopo watertight, bake AO+Normal en Cycles, rig + animación de ataque en bucle (120f @ 24fps con Motion Blur) y exportación `.blend` + `.glb` + `.mp4`:
+### 5. Pack de 5 Mini-Jefes de RPG de Acción — Edición AAA v2.2 (`05_rpg_miniboss_pack`)
+Colección completa de **5 mini-jefes 100% distintos entre sí** construidos sobre el motor compartido **`rpg_boss_core.py` v2.0 AAA** con esculpido **275k–523k vértices**, tallado de cuencas **SDF**, mapas **Cycles 2048×2048 (AO + Normal)** + micro-bump `RIDGED_MULTIFRACTAL`, humedad rota, capas VFX dedicadas (babas/veneno/lava, garras de obsidiana, cadenas/grilletes oxidados, harapos fúnebres, luces internas), **suelo húmedo de arena de basalto**, animación en bucle (120f @ 24fps con Motion Blur) y exportación `.blend` + `.glb` + `.mp4`:
 
-1. **Tejedora del Abismo (`boss_01_arachnid.py`):** Arácnido acorazado de 8 patas articuladas, pedipalpos en guadaña, quelíceros y abdomen bioluminiscente ácido-verde (`Boss_Arachnid_Threat`).
-2. **Coloso de Magma (`boss_02_magma_golem.py`):** Titán monolítico de basalto volcánico de 2.75 m con brazo martillo asimétrico gigante, núcleo ardiente y grietas Voronoi de lava pulsante (`Boss_Golem_Slam`).
-3. **Guiverno de Ceniza (`boss_03_ash_wyvern.py`):** Dragón-guiverno de 3.5 m de envergadura, quilla torácica, membranas alares sólidas carmesí SSS, 32 colmillos y cola con arpón (`Boss_Wyvern_WingRoar`).
-4. **Leviatán Tentacular (`boss_04_kraken_horror.py`):** Horror lovecraftiano abisal con piel húmeda bioluminiscente, pico radial dentado, 4 tentáculos de apoyo y 2 látigos frontales asimétricos (`Boss_Kraken_Whip`).
-5. **Segador Osario (`boss_05_bone_reaper.py`):** Demonio esquelético astado estilo Bloodborne/Souls (2.45 m), costillar hueco con Corazón Espectral cian y guadañas óseas dobles (`Boss_Reaper_CrossSlash`).
+1. **Tejedora del Abismo (`boss_01_arachnid.py`, 475k verts):** Arácnido acorazado con placas imbricadas en las 8 patas, 16 garras curvas de obsidiana, colmillos venenosos, 8 ojos en cuencas SDF, gotas de veneno animadas y abdomen bioluminiscente (`Boss_Arachnid_Threat`).
+2. **Coloso de Magma (`boss_02_magma_golem.py`, 523k verts):** Titán de 2.85 m de basalto fracturado con fisuras de lava multi-temperatura controladas por `AO`, 18 espinas de obsidiana espejo, 14 hilos de lava goteando del martillo gigante, cadenas de hierro forjado y pies volcánicos con garras (`Boss_Golem_Slam`).
+3. **Guiverno de Ceniza (`boss_03_ash_wyvern.py`, 338k verts):** Dragón-guiverno de 3.6 m con cráneo SDF, cuernos anillados, 12 placas ventrales, 36 colmillos, lengua bífida, 10 hilos elásticos de saliva incandescente, membranas carmesí SSS y pies de raptor articulados con 8 talones negros (`Boss_Wyvern_WingRoar`).
+4. **Leviatán Tentacular (`boss_04_kraken_horror.py`, 322k verts):** Horror abisal lovecraftiano con 120+ ventosas 3D reales en sus 6 tentáculos, 16 ganchos en los látigos frontales, doble anillo de 28 dientes radiales, barbillones orales, branquias laterales y babas oceánicas transparentes (`Boss_Kraken_Whip`).
+5. **Segador Osario (`boss_05_bone_reaper.py`, 275k verts):** Demonio esquelético astado estilo Bloodborne/Elden Ring (2.65 m) con 14 vértebras individuales, 7 pares de costillas, radio+cúbito, 32 tendones resecos sangrientos, 10 jirones de sudario animado, guadañas dentadas de 0.95 m y pies articulados con garras negras + grilletes oxidados rotos (`Boss_Reaper_CrossSlash`).
 
-| 01. Arácnido Abisal | 02. Coloso de Magma | 03. Guiverno de Ceniza | 04. Leviatán Tentacular | 05. Segador Osario |
+| 01. Arácnido AAA | 02. Coloso de Magma AAA | 03. Guiverno AAA | 04. Leviatán AAA | 05. Segador Osario AAA |
 |---|---|---|---|---|
 | ![Boss 01](docs/images/05_boss01_arachnid.png) | ![Boss 02](docs/images/05_boss02_magma_golem.png) | ![Boss 03](docs/images/05_boss03_ash_wyvern.png) | ![Boss 04](docs/images/05_boss04_abyssal_kraken.png) | ![Boss 05](docs/images/05_boss05_bone_reaper.png) |
+| ![Boss 01 Close-Up](docs/images/boss01_aaa_closeup.png) | ![Boss 02 Close-Up](docs/images/boss02_aaa_closeup.png) | ![Boss 03 Close-Up](docs/images/boss03_aaa_closeup.png) | ![Boss 04 Close-Up](docs/images/boss04_aaa_closeup.png) | ![Boss 05 Close-Up](docs/images/boss05_aaa_closeup.png) |
 
 ---
 

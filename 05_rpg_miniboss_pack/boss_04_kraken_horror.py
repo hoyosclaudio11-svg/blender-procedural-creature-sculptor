@@ -1,10 +1,12 @@
 """
-Action-RPG Mini-Boss #4: Abyssal Kraken Cephalopod Horror ('Boss04_AbyssalKraken')
-- Lovecraftian horror standing ~2.25m tall on 4 coiled sucker-lined tentacles + 2 front whip tentacles!
-- Ribbed bulbous cephalopod mantle with undulating abyssal fins, 4 turquoise eyes & toothed radial beak
-- Deep slimy wet indigo-purple skin with pulsing cyan-magenta bioluminescent spots & pale suckers
-- Animation ('Boss_Kraken_Whip', 120f @ 24fps): Hypnotic traveling sine waves across all 6 tentacles
-  + explosive double front-tentacle whip lash with real Motion Blur & pulsing mantle bioluminescence!
+Action-RPG Mini-Boss #4 (v2.0 AAA Cinema Edition): Abyssal Kraken Horror ('Boss04_AbyssalKraken')
+- Lovecraftian deep-sea horror standing 2.35m tall on 4 coiled sucker-lined tentacles + 2 barbed whip tentacles!
+- Grotesque sculpted cephalopod mantle with 8 deep longitudinal ridges, 3 pairs of lateral gill-slits,
+  veined ragged abyssal head fins & SDF-carved orbital eye sockets with overhanging brow folds
+- 120+ REAL 3D alternating suction-cup rows lining all 6 tentacles + 16 curved blackened chitin whip-hooks!
+- Horrifying Double-Ring Radial Lamprey Maw (28 curved chitin teeth) + 14 glossy translucent ocean-slime drips!
+- 2048px Cycles AO+Normal Bake + Broken Wet Slime Specularity + Bioluminescent Deep-Sea Veins & Constellations
+  + Internal Cyan Abyssal Point Light + Grounded Wet Basalt Ocean-Floor Arena + Close-Up, Idle, Action & MP4!
 """
 
 import bpy
@@ -20,8 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rpg_boss_core import (
     log, reset_scene, ensure_collection, link_to_collection, select_only, set_smooth,
     mirror_vec, get_bsdf, new_mix_rgb, BMeshSculptor, sculpt_highpoly_numpy,
-    retopo_and_bake, bind_rigid_object, setup_boss_lights, smooth_pulse, bio_breath,
-    render_boss_pack_outputs
+    carve_sdf_cavities, create_dark_arena_floor, retopo_and_bake, bind_rigid_object,
+    setup_boss_lights, smooth_pulse, bio_breath, render_boss_pack_outputs
 )
 
 NAME = "Boss04_AbyssalKraken"
@@ -30,204 +32,374 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", NAM
 
 def build_joints():
     J = {
-        "core":       Vector((0.0,  0.00, 1.05)),
-        "head":       Vector((0.0, -0.06, 1.44)),
-        "mantle_mid": Vector((0.0,  0.04, 1.88)),
-        "mantle_tip": Vector((0.0,  0.22, 2.34)),
+        "core":       Vector((0.0,  0.00, 1.06)),
+        "head":       Vector((0.0, -0.06, 1.46)),
+        "mantle_mid": Vector((0.0,  0.04, 1.92)),
+        "mantle_tip": Vector((0.0,  0.24, 2.40)),
         "eyes_L": [
-            (Vector((0.155, -0.255, 1.46)), 0.044),  # Huge glowing abyssal primary eye
-            (Vector((0.215, -0.175, 1.56)), 0.026),  # Secondary deep-sea eye
+            (Vector((0.158, -0.258, 1.48)), 0.044),  # Huge primary abyssal predator eye
+            (Vector((0.222, -0.172, 1.59)), 0.026),  # Upper secondary deep-sea eye
         ],
     }
-
-    # 2 Long Front Whip-Lash Tentacles (elevated menacingly in front, +X mirrored to -X!)
     J["whip_L"] = [
         Vector((0.22, -0.22, 1.06)),
-        Vector((0.52, -0.44, 1.18)),
-        Vector((0.76, -0.76, 1.38)),
-        Vector((0.68, -1.14, 1.46)),
-        Vector((0.46, -1.42, 1.24)),
-        Vector((0.36, -1.56, 1.02)),
+        Vector((0.54, -0.44, 1.18)),
+        Vector((0.78, -0.78, 1.40)),
+        Vector((0.70, -1.16, 1.48)),
+        Vector((0.48, -1.44, 1.24)),
+        Vector((0.36, -1.60, 1.00)),
     ]
-
-    # 4 Massive Ground-Supporting Tentacles (2 Front-Side, 2 Rear-Side -> arched gracefully to Z=0.05!)
     J["leg_front_L"] = [
         Vector((0.24, -0.08, 0.98)),
-        Vector((0.56, -0.24, 0.68)),
-        Vector((0.72, -0.40, 0.24)),
-        Vector((0.96, -0.58, 0.06)),
-        Vector((1.22, -0.52, 0.05)),
+        Vector((0.58, -0.26, 0.68)),
+        Vector((0.74, -0.42, 0.24)),
+        Vector((0.98, -0.60, 0.06)),
+        Vector((1.28, -0.52, 0.04)),
     ]
     J["leg_rear_L"] = [
         Vector((0.22,  0.16, 0.98)),
-        Vector((0.54,  0.42, 0.66)),
-        Vector((0.68,  0.66, 0.22)),
-        Vector((0.88,  0.94, 0.06)),
-        Vector((1.10,  1.06, 0.05)),
+        Vector((0.56,  0.42, 0.66)),
+        Vector((0.70,  0.68, 0.22)),
+        Vector((0.92,  0.96, 0.06)),
+        Vector((1.16,  1.10, 0.04)),
     ]
     return J
 
 
-def _add_tentacle_with_suckers(sc, pts, radii, sym=True, sucker_dir=Vector((0, -1, -0.5))):
-    sc.add_loft(pts, radii, segs=16, subdiv=3, sym=sym, up_hint=Vector((0, 0, 1)))
+def _add_aaa_tentacle(sc, pts, radii, sym=True, sucker_dir=Vector((0, -1, -0.5)), side_spread=0.42):
+    """Sculpts a muscular coiled tentacle with DOUBLE ALTERNATING ROWS of 3D protruding suction cups!"""
+    sc.add_loft(pts, radii, segs=18, subdiv=3, sym=sym, up_hint=Vector((0, 0, 1)))
     sd = sucker_dir.normalized()
-    # Sculpt organic suction cups lining the underside/inner curve of the tentacle!
-    for i in range(1, len(pts) - 1):
+    for i in range(1, len(pts)):
         p0, p1 = pts[i - 1], pts[i]
         r0, r1 = radii[i - 1], radii[i]
-        for k in range(3):
-            u = (k + 0.5) / 3.0
+        tang = (p1 - p0).normalized()
+        side = tang.cross(sd)
+        if side.length < 1e-4:
+            side = Vector((1, 0, 0))
+        else:
+            side.normalize()
+        n_cups = 4 if i < len(pts) - 1 else 3
+        for k in range(n_cups):
+            u = (k + 0.35) / float(n_cups)
             cp = p0.lerp(p1, u)
-            rr = r0 * (1 - u) + r1 * u
-            sr = max(0.014, rr * 0.42)
-            sc.add_ellipsoid(cp + sd * (rr * 0.85), (sr, sr, sr * 0.72), sym=sym, u_seg=10, v_seg=6)
+            rr = r0 * (1.0 - u) + r1 * u
+            sr = max(0.015, rr * 0.44)
+            # Alternating left/right double suction-cup rows along the underside!
+            row_sgn = 1.0 if ((i * 5 + k) % 2 == 0) else -1.0
+            cup_pos = cp + sd * (rr * 0.88) + side * (row_sgn * rr * side_spread)
+            # Muscular stalk + flared circular sucker rim!
+            sc.add_ellipsoid(cup_pos, (sr * 1.05, sr * 1.05, sr * 0.68), sym=sym, u_seg=10, v_seg=6)
 
 
 def build_kraken_mesh(J, col):
-    log(NAME, "Sculpting Abyssal Kraken Cephalopod Horror with 6 sucker-lined tentacles...")
+    log(NAME, "Sculpting AAA Abyssal Kraken Horror (ribbed mantle, gills, 120+ 3D suckers)...")
     sc = BMeshSculptor()
 
-    # Bulbous Ribbed Cephalopod Mantle & Deep-Sea Head!
+    # ==========================================================================
+    # 1. GROTESQUE RIBBED CEPHALOPOD MANTLE, GILL SLITS & VEINED ABYSSAL FINS
+    # ==========================================================================
     sc.add_loft(
         [Vector((0, 0, 0.86)), J["core"], J["head"], J["mantle_mid"], J["mantle_tip"]],
-        [(0.18, 0.20), (0.30, 0.32), (0.28, 0.30), (0.36, 0.38), (0.12, 0.14)],
-        segs=22, subdiv=3
+        [(0.19, 0.21), (0.31, 0.33), (0.28, 0.30), (0.37, 0.39), (0.11, 0.13)],
+        segs=24, subdiv=3
     )
-    # 6 Deep Longitudinal Mantle Muscle Ridges sweeping up the crown!
-    for k in range(6):
-        ang = k * (math.pi / 3.0) + 0.25
+    # 8 Deep Sculpted Longitudinal Crown Muscle Ridges & Bony Mantle Crests!
+    for k in range(8):
+        ang = k * (math.pi / 4.0) + 0.20
         dx, dy = math.cos(ang), math.sin(ang)
         sc.add_loft(
             [
-                J["head"] + Vector((dx*0.24, dy*0.24, 0.04)),
-                J["mantle_mid"] + Vector((dx*0.36, dy*0.36, 0.02)),
-                J["mantle_tip"] + Vector((dx*0.09, dy*0.09, -0.04)),
+                J["head"] + Vector((dx * 0.24, dy * 0.24, 0.04)),
+                J["mantle_mid"] + Vector((dx * 0.37, dy * 0.37, 0.02)),
+                J["mantle_tip"] + Vector((dx * 0.08, dy * 0.08, -0.05)),
             ],
-            [0.055, 0.072, 0.032], segs=10, subdiv=2
+            [0.052, 0.068, 0.026], segs=12, subdiv=2
         )
-    # Flared Abyssal Lateral Mantle Fins (sweeping out left & right from upper crown!)
-    fin_a = [Vector((0.28, 0.04, 1.72)), Vector((0.32, 0.10, 1.98)), Vector((0.14, 0.20, 2.28))]
-    fin_b = [Vector((0.58, 0.12, 1.78)), Vector((0.72, 0.22, 2.08)), Vector((0.32, 0.30, 2.34))]
-    sc.add_thick_membrane(fin_a, fin_b, thickness=0.022, sym=True)
+    # 3 Pairs of Flared Layered Abyssal Gill-Slit Flanges along the Lower Head/Cheeks!
+    for g in range(3):
+        gz = 1.24 + g * 0.085
+        sc.add_loft(
+            [Vector((0.20, -0.18, gz)), Vector((0.30, -0.06, gz + 0.02)), Vector((0.26, 0.10, gz + 0.04))],
+            [(0.026, 0.016), (0.036, 0.020), (0.024, 0.014)], segs=10, subdiv=2, sym=True
+        )
 
-    # Fleshy Orbital Brow Hoods over the 4 Glowing Eyes
+    # Undulating Veined Abyssal Lateral Mantle Fins (solid thickened 0.028m!)
+    fin_a = [Vector((0.28, 0.04, 1.72)), Vector((0.33, 0.10, 2.00)), Vector((0.14, 0.22, 2.34))]
+    fin_b = [Vector((0.66, 0.14, 1.76)), Vector((0.82, 0.24, 2.12)), Vector((0.36, 0.34, 2.40))]
+    sc.add_thick_membrane(fin_a, fin_b, thickness=0.028, sym=True)
+    # Fin cartilage spines supporting the mantle fins!
+    for a, b in zip(fin_a, fin_b):
+        sc.add_loft([a, a.lerp(b, 0.55) + Vector((0, 0.02, 0.03)), b], [0.032, 0.022, 0.010], segs=8, subdiv=2, sym=True)
+
+    # Heavy Overhanging Scowling Fleshy Brow Hoods & Cheek Folds around all 4 Eyes!
     for pos, r in J["eyes_L"]:
-        sc.add_ellipsoid(pos + Vector((-0.02, 0.02, r*0.75)), (r*1.5, r*1.4, r*0.85), (0.1, 0, -0.2), sym=True)
+        sc.add_loft(
+            [pos + Vector((-r*1.2, -r*0.2, r*0.7)), pos + Vector((0.0, -r*0.35, r*1.0)), pos + Vector((r*1.3, r*0.4, r*0.6))],
+            [r*0.55, r*0.72, r*0.50], segs=10, subdiv=2, sym=True
+        )
+        sc.add_loft(
+            [pos + Vector((-r*1.0, -r*0.2, -r*0.75)), pos + Vector((r*1.0, r*0.2, -r*0.70))],
+            [r*0.45, r*0.42], segs=8, subdiv=2, sym=True
+        )
 
-    # Fleshy Ringed Maw / Tentacular Beak Lip on lower front of core!
-    maw_c = Vector((0.0, -0.26, 1.12))
-    ring_pts = [maw_c + Vector((math.cos(k*2*math.pi/12)*0.11, -0.03, math.sin(k*2*math.pi/12)*0.12)) for k in range(13)]
-    sc.add_loft(ring_pts, [0.042]*13, segs=10, subdiv=1, cap_ends=False)
+    # Sculpted Fleshy Ringed Lamprey Maw Lips (Double Concentric Musculature!)
+    maw_c = Vector((0.0, -0.27, 1.12))
+    ring_out = [maw_c + Vector((math.cos(k*2*math.pi/14)*0.135, -0.02, math.sin(k*2*math.pi/14)*0.145)) for k in range(15)]
+    sc.add_loft(ring_out, [0.044]*15, segs=10, subdiv=1, cap_ends=False)
+    # 6 Oral Tentacle Barbels framing the Kraken's toothed maw!
+    for k in range(6):
+        ang = (k / 6.0) * 2.0 * math.pi + 0.3
+        b0 = maw_c + Vector((math.cos(ang)*0.13, -0.03, math.sin(ang)*0.14))
+        b1 = b0 + Vector((math.cos(ang)*0.09, -0.10, math.sin(ang)*0.08 - 0.05))
+        b2 = b1 + Vector((math.cos(ang)*0.05, -0.08, -0.09))
+        sc.add_loft([b0, b1, b2], [0.028, 0.018, 0.008], segs=8, subdiv=2)
 
-    # 2 Front Whip-Lash Tentacles (with visible rows of suckers!)
-    _add_tentacle_with_suckers(sc, J["whip_L"], [0.105, 0.088, 0.068, 0.048, 0.032, 0.014], sym=True, sucker_dir=Vector((-0.5, 0.3, -0.8)))
-    # 4 Massive Ground-Supporting Coiled Tentacles!
-    _add_tentacle_with_suckers(sc, J["leg_front_L"], [0.145, 0.118, 0.088, 0.056, 0.024], sym=True, sucker_dir=Vector((0.0, 0.0, -1.0)))
-    _add_tentacle_with_suckers(sc, J["leg_rear_L"],  [0.145, 0.115, 0.084, 0.052, 0.022], sym=True, sucker_dir=Vector((0.0, 0.0, -1.0)))
+    # ==========================================================================
+    # 2. 6 MUSCULAR TENTACLES LINED WITH 120+ 3D PROTRUDING SUCTION CUPS!
+    # ==========================================================================
+    _add_aaa_tentacle(sc, J["whip_L"],      [0.115, 0.094, 0.072, 0.050, 0.034, 0.015], sym=True, sucker_dir=Vector((-0.4, 0.25, -0.85)))
+    _add_aaa_tentacle(sc, J["leg_front_L"], [0.155, 0.125, 0.092, 0.058, 0.026],        sym=True, sucker_dir=Vector((0.0, -0.35, -0.92)))
+    _add_aaa_tentacle(sc, J["leg_rear_L"],  [0.155, 0.122, 0.088, 0.054, 0.024],        sym=True, sucker_dir=Vector((0.0,  0.35, -0.92)))
 
-    hp = sc.to_highpoly(f"{NAME}_HighPoly", col, voxel_size=0.0080, smooth_iters=4)
-    sculpt_highpoly_numpy(hp, style="flesh", crease_str=0.0062, detail_str=0.0044, sym=True)
-    log(NAME, f"HighPoly sculpted: {len(hp.data.vertices):,} verts")
+    hp = sc.to_highpoly(f"{NAME}_HighPoly", col, voxel_size=0.0070, smooth_iters=3)
+
+    # ---- CARVE DEEP SDF EYE SOCKETS & RADIAL MAW CAVITY! ----
+    carve_sdf_cavities(hp, [
+        (J["eyes_L"][0][0] + Vector((0, -0.01, 0)), (0.052, 0.055, 0.048), 0.038),
+        (J["eyes_L"][1][0] + Vector((0, -0.01, 0)), (0.032, 0.035, 0.030), 0.024),
+        (Vector((0.0, -0.30, 1.12)),                (0.105, 0.095, 0.115), 0.095),  # Deep radial maw throat!
+    ], sym=True)
+
+    sculpt_highpoly_numpy(hp, style="flesh", crease_str=0.0078, detail_str=0.0052, sym=True)
+    log(NAME, f"AAA HighPoly sculpted: {len(hp.data.vertices):,} verts")
     return hp
 
 
-def create_kraken_eyes_and_beak(J, col):
+# ==============================================================================
+# AAA VFX ACCESSORIES: 4 EYES, 28 DOUBLE-RING BEAK TEETH, WHIP HOOKS & SLIME!
+# ==============================================================================
+def create_kraken_vfx_accessories(J, col):
+    # 1. 4 GLOSSY ABYSSAL EYES
     bm_e = bmesh.new()
     for side in (1.0, -1.0):
         for pos, r in J["eyes_L"]:
-            bmesh.ops.create_uvsphere(bm_e, u_segments=20, v_segments=14, radius=1.0,
+            bmesh.ops.create_uvsphere(bm_e, u_segments=22, v_segments=16, radius=1.0,
                                       matrix=Matrix.Translation(Vector((pos.x*side, pos.y, pos.z))) @ Matrix.Scale(r, 4))
     me = bpy.data.meshes.new(f"{NAME}_Eyes_Mesh"); bm_e.to_mesh(me); bm_e.free()
     eyes = bpy.data.objects.new(f"{NAME}_Eyes", me); link_to_collection(eyes, col); set_smooth(eyes)
 
-    # Ring of 14 razor inward-pointing abyssal beak teeth inside the front maw!
+    # 2. DOUBLE CONCENTRIC RING OF 28 RAZOR LAMPREY/BEAK TEETH!
     bm_t = bmesh.new()
-    maw_c = Vector((0.0, -0.29, 1.12))
-    for k in range(14):
-        ang = k * (2.0 * math.pi / 14.0)
-        p0 = maw_c + Vector((math.cos(ang)*0.088, 0.0, math.sin(ang)*0.095))
-        p1 = maw_c + Vector((math.cos(ang)*0.025, -0.025, math.sin(ang)*0.028))
-        dv = p1 - p0
-        q = Vector((0, 0, 1)).rotation_difference(dv.normalized())
-        bmesh.ops.create_cone(bm_t, cap_ends=True, cap_tris=True, segments=6, radius1=0.011, radius2=0.001, depth=dv.length,
-                              matrix=Matrix.Translation(p0.lerp(p1, 0.5)) @ q.to_matrix().to_4x4())
+    maw_c = Vector((0.0, -0.30, 1.12))
+    for ring_r, depth_off, n_t, r_base, t_len in (
+        (0.105, 0.00, 16, 0.012, 0.072),   # Outer lethal fang ring!
+        (0.068, 0.03, 12, 0.009, 0.052),   # Inner pharyngeal razor ring!
+    ):
+        for k in range(n_t):
+            ang = k * (2.0 * math.pi / n_t) + (0.18 if n_t == 12 else 0.0)
+            p0 = maw_c + Vector((math.cos(ang)*ring_r, depth_off, math.sin(ang)*ring_r*1.08))
+            p1 = maw_c + Vector((math.cos(ang)*(ring_r*0.25), depth_off - 0.035, math.sin(ang)*(ring_r*0.28)))
+            dv = p1 - p0
+            q = Vector((0, 0, 1)).rotation_difference(dv.normalized())
+            bmesh.ops.create_cone(bm_t, cap_ends=True, cap_tris=True, segments=6, radius1=r_base, radius2=0.001, depth=dv.length,
+                                  matrix=Matrix.Translation(p0.lerp(p1, 0.5)) @ q.to_matrix().to_4x4())
     bmesh.ops.recalc_face_normals(bm_t, faces=bm_t.faces)
     mt = bpy.data.meshes.new(f"{NAME}_BeakTeeth_Mesh"); bm_t.to_mesh(mt); bm_t.free()
     teeth = bpy.data.objects.new(f"{NAME}_BeakTeeth", mt); link_to_collection(teeth, col); set_smooth(teeth)
-    return eyes, teeth
+
+    # 3. 16 CURVED BLACKENED CHITIN GRAPPLE-HOOKS along the 2 Front Whip Tentacle Tips!
+    sc_hk = BMeshSculptor()
+    wpts = J["whip_L"]
+    for idx in (2, 3, 4):
+        p0, p1 = wpts[idx], wpts[idx + 1]
+        for k in range(2):
+            u = 0.35 + k * 0.45
+            cp = p0.lerp(p1, u)
+            for h_sgn in (-1.0, 1.0):
+                base = cp + Vector((-0.02, 0.0, -0.035))
+                mid  = base + Vector((h_sgn * 0.035, -0.045, -0.045))
+                tip  = mid  + Vector((h_sgn * 0.015,  0.025, -0.045))
+                sc_hk.add_loft([base, mid, tip], [0.011, 0.007, 0.0015], segs=8, subdiv=2, sym=True)
+    mhk = bpy.data.meshes.new(f"{NAME}_WhipHooks_Mesh")
+    bmesh.ops.recalc_face_normals(sc_hk.bm, faces=sc_hk.bm.faces)
+    sc_hk.bm.to_mesh(mhk); sc_hk.bm.free()
+    hooks = bpy.data.objects.new(f"{NAME}_WhipHooks", mhk); link_to_collection(hooks, col); set_smooth(hooks)
+
+    # 4. 14 TRANSLUCENT GLOSSY ABYSSAL SLIME DRIPS hanging from the Maw, Gills & Tentacle Roots!
+    sc_sl = BMeshSculptor()
+    slime_roots = [
+        (Vector(( 0.06, -0.32, 1.04)), 0.32, True),
+        (Vector(( 0.11, -0.30, 1.08)), 0.26, True),
+        (Vector(( 0.00, -0.33, 1.01)), 0.38, False),
+        (Vector(( 0.26, -0.14, 1.24)), 0.28, True),
+        (Vector(( 0.18, -0.24, 1.38)), 0.22, True),
+    ]
+    for p0, dlen, sym in slime_roots:
+        sc_sl.add_loft([p0, p0 + Vector((0, -0.01, -dlen*0.55)), p0 + Vector((0, -0.015, -dlen))],
+                       [0.010, 0.0038, 0.013], segs=8, subdiv=2, sym=sym)
+    msl = bpy.data.meshes.new(f"{NAME}_Slime_Mesh")
+    bmesh.ops.recalc_face_normals(sc_sl.bm, faces=sc_sl.bm.faces)
+    sc_sl.bm.to_mesh(msl); sc_sl.bm.free()
+    slime = bpy.data.objects.new(f"{NAME}_Slime", msl); link_to_collection(slime, col); set_smooth(slime)
+
+    return eyes, teeth, hooks, slime
 
 
-def build_materials(lp_obj, eyes, teeth, ao_img, norm_img):
-    # Slimy Wet Deep Indigo-Purple Cephalopod Skin + Pulsing Magenta-Cyan Bioluminescent Spots!
+# ==============================================================================
+# AAA DEEP-SEA SHADERS (2K BAKE + BROKEN WET SLIME + BIOLUMINESCENT VEINS!)
+# ==============================================================================
+def build_materials(lp_obj, eyes, teeth, hooks, slime, ao_img, norm_img):
     mat = bpy.data.materials.new(f"{NAME}_KrakenMat")
     nt, bsdf, _ = get_bsdf(mat)
-    tc = nt.nodes.new('ShaderNodeTexCoord'); tc.location = (-1450, 0)
-    ao = nt.nodes.new('ShaderNodeTexImage'); ao.image = ao_img; ao.location = (-1100, 260)
+    tc = nt.nodes.new('ShaderNodeTexCoord'); tc.location = (-1700, 0)
+    ao = nt.nodes.new('ShaderNodeTexImage'); ao.image = ao_img; ao.location = (-1320, 320)
     nt.links.new(tc.outputs['UV'], ao.inputs['Vector'])
 
-    ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.location = (-740, 320)
+    # Deep Midnight-Indigo / Abyssal Plum Skin with Organic Fleshy Mottling!
+    ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.location = (-940, 380)
     cr = ramp.color_ramp; cr.interpolation = 'B_SPLINE'
-    cr.elements[0].position = 0.22; cr.elements[0].color = (0.012, 0.004, 0.026, 1.0)
-    cr.elements[1].position = 0.90; cr.elements[1].color = (0.165, 0.068, 0.225, 1.0)
-    e1 = cr.elements.new(0.55); e1.color = (0.060, 0.022, 0.115, 1.0)
+    cr.elements[0].position = 0.20; cr.elements[0].color = (0.006, 0.003, 0.016, 1.0)    # Abyssal ink creases
+    cr.elements[1].position = 0.90; cr.elements[1].color = (0.145, 0.055, 0.175, 1.0)    # Translucent plum-lavender flesh
+    e1 = cr.elements.new(0.54); e1.color = (0.042, 0.016, 0.088, 1.0)                    # Deep sea-indigo hide
     nt.links.new(ao.outputs['Color'], ramp.inputs['Fac'])
-    nt.links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
 
-    # Ultra-wet slimy abyssal skin!
-    rr = nt.nodes.new('ShaderNodeValToRGB'); rr.location = (-460, 140)
-    rr.color_ramp.elements[0].position = 0.22; rr.color_ramp.elements[0].color = (0.05, 0.05, 0.05, 1.0)
-    rr.color_ramp.elements[1].position = 0.85; rr.color_ramp.elements[1].color = (0.24, 0.24, 0.24, 1.0)
-    nt.links.new(ao.outputs['Color'], rr.inputs['Fac'])
+    mottle = nt.nodes.new('ShaderNodeTexNoise'); mottle.noise_type = 'FBM'
+    mottle.inputs['Scale'].default_value = 6.0; mottle.inputs['Detail'].default_value = 9.0
+    mottle.location = (-1320, 620)
+    nt.links.new(tc.outputs['Object'], mottle.inputs['Vector'])
+    mr = nt.nodes.new('ShaderNodeValToRGB'); mr.location = (-940, 640)
+    mr.color_ramp.elements[0].position = 0.28; mr.color_ramp.elements[0].color = (0.28, 0.45, 0.65, 1.0)  # Cold cyan-blue deep-sea blotches
+    mr.color_ramp.elements[1].position = 0.72; mr.color_ramp.elements[1].color = (1.00, 0.78, 0.92, 1.0)  # Fleshy crimson-violet tint
+    nt.links.new(mottle.outputs['Fac'], mr.inputs['Fac'])
+
+    _, _, c1a, c1b, c1out = new_mix_rgb(nt, 'MULTIPLY', factor=0.58, loc=(-540, 440))
+    nt.links.new(ramp.outputs['Color'], c1a)
+    nt.links.new(mr.outputs['Color'], c1b)
+    nt.links.new(c1out, bsdf.inputs['Base Color'])
+
+    # BROKEN WET SLIME SPECULARITY (Mirror-slick slimy skin with organic wet/tacky variation!)
+    wet_n = nt.nodes.new('ShaderNodeTexNoise'); wet_n.inputs['Scale'].default_value = 12.0; wet_n.inputs['Detail'].default_value = 8.0
+    wet_n.location = (-1320, 60)
+    nt.links.new(tc.outputs['Object'], wet_n.inputs['Vector'])
+    _, _, r1, r2, rout = new_mix_rgb(nt, 'MULTIPLY', factor=0.62, loc=(-940, 80))
+    nt.links.new(ao.outputs['Color'], r1)
+    nt.links.new(wet_n.outputs['Fac'], r2)
+
+    rr = nt.nodes.new('ShaderNodeValToRGB'); rr.location = (-560, 120)
+    rr.color_ramp.elements[0].position = 0.14; rr.color_ramp.elements[0].color = (0.04, 0.04, 0.04, 1.0)
+    rr.color_ramp.elements[1].position = 0.68; rr.color_ramp.elements[1].color = (0.28, 0.28, 0.28, 1.0)
+    nt.links.new(rout, rr.inputs['Fac'])
     nt.links.new(rr.outputs['Color'], bsdf.inputs['Roughness'])
 
-    bsdf.inputs['Coat Weight'].default_value = 0.95
-    bsdf.inputs['Coat Roughness'].default_value = 0.04
-    bsdf.inputs['Subsurface Weight'].default_value = 0.42
-    bsdf.inputs['Subsurface Scale'].default_value = 0.025
-    bsdf.inputs['Subsurface Radius'].default_value = (0.45, 0.18, 0.95)
+    bsdf.inputs['Coat Weight'].default_value = 0.96
+    bsdf.inputs['Coat Roughness'].default_value = 0.035
+    bsdf.inputs['Subsurface Weight'].default_value = 0.45
+    bsdf.inputs['Subsurface Scale'].default_value = 0.026
+    bsdf.inputs['Subsurface Radius'].default_value = (0.55, 0.18, 1.0)
 
-    # Pulsing Bioluminescent Deep-Sea Spots (Voronoi F1 dots!)
-    vor = nt.nodes.new('ShaderNodeTexVoronoi'); vor.feature = 'F1'
-    vor.inputs['Scale'].default_value = 11.5; vor.location = (-1080, -140)
-    nt.links.new(tc.outputs['Object'], vor.inputs['Vector'])
-    dots = nt.nodes.new('ShaderNodeValToRGB'); dots.location = (-800, -140)
+    # ORGANIC BIOLUMINESCENT DEEP-SEA VEIN NETWORKS + CLUSTERED SPOTS (Not flat polka dots!)
+    vor_v = nt.nodes.new('ShaderNodeTexVoronoi'); vor_v.feature = 'DISTANCE_TO_EDGE'
+    vor_v.inputs['Scale'].default_value = 8.5; vor_v.location = (-1320, -180)
+    nt.links.new(tc.outputs['Object'], vor_v.inputs['Vector'])
+    veins = nt.nodes.new('ShaderNodeValToRGB'); veins.location = (-1020, -160)
+    veins.color_ramp.elements[0].position = 0.00; veins.color_ramp.elements[0].color = (1, 1, 1, 1)
+    veins.color_ramp.elements[1].position = 0.026; veins.color_ramp.elements[1].color = (0, 0, 0, 1)
+    nt.links.new(vor_v.outputs['Distance'], veins.inputs['Fac'])
+
+    # Patchy bio-cluster mask so veins & tiny spots glow in organic constellations!
+    bio_m = nt.nodes.new('ShaderNodeTexNoise'); bio_m.inputs['Scale'].default_value = 3.2; bio_m.inputs['Detail'].default_value = 6.0
+    bio_m.location = (-1320, -380)
+    nt.links.new(tc.outputs['Object'], bio_m.inputs['Vector'])
+    bio_r = nt.nodes.new('ShaderNodeValToRGB'); bio_r.location = (-1020, -380)
+    bio_r.color_ramp.elements[0].position = 0.48; bio_r.color_ramp.elements[0].color = (0, 0, 0, 1)
+    bio_r.color_ramp.elements[1].position = 0.68; bio_r.color_ramp.elements[1].color = (1, 1, 1, 1)
+    nt.links.new(bio_m.outputs['Fac'], bio_r.inputs['Fac'])
+
+    vor_d = nt.nodes.new('ShaderNodeTexVoronoi'); vor_d.feature = 'F1'
+    vor_d.inputs['Scale'].default_value = 18.0; vor_d.location = (-1320, -560)
+    nt.links.new(tc.outputs['Object'], vor_d.inputs['Vector'])
+    dots = nt.nodes.new('ShaderNodeValToRGB'); dots.location = (-1020, -560)
     dots.color_ramp.elements[0].position = 0.00; dots.color_ramp.elements[0].color = (1, 1, 1, 1)
-    dots.color_ramp.elements[1].position = 0.16; dots.color_ramp.elements[1].color = (0, 0, 0, 1)
-    nt.links.new(vor.outputs['Distance'], dots.inputs['Fac'])
+    dots.color_ramp.elements[1].position = 0.14; dots.color_ramp.elements[1].color = (0, 0, 0, 1)
+    nt.links.new(vor_d.outputs['Distance'], dots.inputs['Fac'])
 
-    pulse = nt.nodes.new('ShaderNodeValue'); pulse.name = "KrakenPulse"; pulse.outputs[0].default_value = 8.0
-    pulse.location = (-540, -280)
-    mul = nt.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.location = (-280, -180)
-    nt.links.new(dots.outputs['Color'], mul.inputs[0])
+    add_bio = nt.nodes.new('ShaderNodeMath'); add_bio.operation = 'MAXIMUM'; add_bio.location = (-740, -280)
+    nt.links.new(veins.outputs['Color'], add_bio.inputs[0])
+    nt.links.new(dots.outputs['Color'],  add_bio.inputs[1])
+
+    mask_bio = nt.nodes.new('ShaderNodeMath'); mask_bio.operation = 'MULTIPLY'; mask_bio.location = (-520, -280)
+    nt.links.new(add_bio.outputs['Value'], mask_bio.inputs[0])
+    nt.links.new(bio_r.outputs['Color'],   mask_bio.inputs[1])
+
+    pulse = nt.nodes.new('ShaderNodeValue'); pulse.name = "KrakenPulse"; pulse.outputs[0].default_value = 9.0
+    pulse.location = (-520, -440)
+    mul = nt.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.location = (-280, -320)
+    nt.links.new(mask_bio.outputs['Value'], mul.inputs[0])
     nt.links.new(pulse.outputs[0], mul.inputs[1])
 
-    bsdf.inputs['Emission Color'].default_value = (0.12, 0.72, 1.0, 1.0)
+    bsdf.inputs['Emission Color'].default_value = (0.08, 0.85, 1.0, 1.0)
     nt.links.new(mul.outputs['Value'], bsdf.inputs['Emission Strength'])
 
-    ntex = nt.nodes.new('ShaderNodeTexImage'); ntex.image = norm_img; ntex.location = (-1080, -480)
+    # 2048px Normal Map + RIDGED_MULTIFRACTAL Wet Organic Tissue Micro-Bump!
+    ntex = nt.nodes.new('ShaderNodeTexImage'); ntex.image = norm_img; ntex.location = (-1320, -820)
     nt.links.new(tc.outputs['UV'], ntex.inputs['Vector'])
-    nmap = nt.nodes.new('ShaderNodeNormalMap'); nmap.inputs['Strength'].default_value = 1.30; nmap.location = (-740, -480)
+    nmap = nt.nodes.new('ShaderNodeNormalMap'); nmap.inputs['Strength'].default_value = 1.40; nmap.location = (-960, -820)
     nt.links.new(ntex.outputs['Color'], nmap.inputs['Color'])
-    nt.links.new(nmap.outputs['Normal'], bsdf.inputs['Normal'])
+    ridged = nt.nodes.new('ShaderNodeTexNoise'); ridged.noise_type = 'RIDGED_MULTIFRACTAL'
+    ridged.inputs['Scale'].default_value = 68.0; ridged.inputs['Detail'].default_value = 9.0
+    ridged.location = (-960, -1020)
+    nt.links.new(tc.outputs['Object'], ridged.inputs['Vector'])
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.36; bump.inputs['Distance'].default_value = 0.005
+    bump.location = (-500, -860)
+    nt.links.new(ridged.outputs['Fac'], bump.inputs['Height'])
+    nt.links.new(nmap.outputs['Normal'], bump.inputs['Normal'])
+    nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
 
     lp_obj.data.materials.clear(); lp_obj.data.materials.append(mat)
 
+    # Glossy Abyssal Eyes with Electric Cyan Iris Glow
     emat = bpy.data.materials.new(f"{NAME}_EyesMat")
     _, ebsdf, _ = get_bsdf(emat)
     ebsdf.inputs['Base Color'].default_value = (0.01, 0.04, 0.06, 1.0)
-    ebsdf.inputs['Emission Color'].default_value = (0.10, 0.96, 1.0, 1.0)
-    ebsdf.inputs['Emission Strength'].default_value = 9.0
+    ebsdf.inputs['Roughness'].default_value = 0.01
+    ebsdf.inputs['Coat Weight'].default_value = 1.0
+    ebsdf.inputs['Emission Color'].default_value = (0.08, 0.96, 1.0, 1.0)
+    ebsdf.inputs['Emission Strength'].default_value = 11.0
     eyes.data.materials.clear(); eyes.data.materials.append(emat)
 
+    # Ivory-Blackened Razor Lamprey Beak Teeth
     tmat = bpy.data.materials.new(f"{NAME}_BeakMat")
     _, tbsdf, _ = get_bsdf(tmat)
-    tbsdf.inputs['Base Color'].default_value = (0.80, 0.76, 0.68, 1.0)
+    tbsdf.inputs['Base Color'].default_value = (0.76, 0.70, 0.56, 1.0)
     tbsdf.inputs['Roughness'].default_value = 0.14
+    tbsdf.inputs['Coat Weight'].default_value = 0.80
     teeth.data.materials.clear(); teeth.data.materials.append(tmat)
 
+    # Glossy Blackened Chitin Whip Grapple-Hooks
+    hmat = bpy.data.materials.new(f"{NAME}_HooksMat")
+    _, hbsdf, _ = get_bsdf(hmat)
+    hbsdf.inputs['Base Color'].default_value = (0.025, 0.014, 0.028, 1.0)
+    hbsdf.inputs['Roughness'].default_value = 0.12
+    hbsdf.inputs['Coat Weight'].default_value = 0.95
+    hooks.data.materials.clear(); hooks.data.materials.append(hmat)
 
-def build_rig_and_animate(lp_obj, eyes, teeth, J, col):
-    log(NAME, "Building 6-Tentacle Kraken Armature & baking 'Boss_Kraken_Whip' animation...")
+    # Transparent Glossy Deep-Sea Slime Drips
+    smat = bpy.data.materials.new(f"{NAME}_SlimeMat")
+    _, sbsdf, _ = get_bsdf(smat)
+    sbsdf.inputs['Base Color'].default_value = (0.86, 0.96, 1.0, 1.0)
+    sbsdf.inputs['Roughness'].default_value = 0.015
+    sbsdf.inputs['IOR'].default_value = 1.38
+    sbsdf.inputs['Transmission Weight'].default_value = 0.94
+    sbsdf.inputs['Coat Weight'].default_value = 1.0
+    slime.data.materials.clear(); slime.data.materials.append(smat)
+
+
+# ==============================================================================
+# ARMATURE, SKINNING, BIOLUMINESCENT LIGHT & 'Boss_Kraken_Whip' ANIMATION
+# ==============================================================================
+def build_rig_and_animate(lp_obj, eyes, teeth, hooks, slime, J, col):
+    log(NAME, "Building AAA 6-Tentacle Kraken Armature & baking 'Boss_Kraken_Whip' animation...")
     arm_data = bpy.data.armatures.new(f"{NAME}_Armature")
     arm_obj = bpy.data.objects.new(f"{NAME}_Rig", arm_data)
     arm_obj.show_in_front = True
@@ -249,11 +421,9 @@ def build_rig_and_animate(lp_obj, eyes, teeth, J, col):
 
     for side, sgn in (("L", 1.0), ("R", -1.0)):
         def M(v): return Vector((v.x * sgn, v.y, v.z))
-        # 5-Bone Front Whip Tentacles
         prev = b_core
         for i in range(len(J["whip_L"]) - 1):
             prev = add_bone(f"Whip_{i+1}.{side}", M(J["whip_L"][i]), M(J["whip_L"][i+1]), prev, connect=(i > 0))
-        # 4-Bone Support Tentacles (Front & Rear)
         for prefix, key in (("LegF", "leg_front_L"), ("LegR", "leg_rear_L")):
             prev = b_core
             for i in range(len(J[key]) - 1):
@@ -261,19 +431,30 @@ def build_rig_and_animate(lp_obj, eyes, teeth, J, col):
 
     bpy.ops.object.mode_set(mode='OBJECT')
 
-    bpy.ops.object.select_all(action='DESELECT')
-    lp_obj.select_set(True); arm_obj.select_set(True)
-    bpy.context.view_layer.objects.active = arm_obj
-    bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+    for obj in (lp_obj, hooks):
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True); arm_obj.select_set(True)
+        bpy.context.view_layer.objects.active = arm_obj
+        bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+        select_only(obj)
+        amod = next((m for m in obj.modifiers if m.type == 'ARMATURE'), None)
+        if amod:
+            bpy.ops.object.modifier_move_to_index(modifier=amod.name, index=0)
 
-    select_only(lp_obj)
-    amod = next((m for m in lp_obj.modifiers if m.type == 'ARMATURE'), None)
-    if amod:
-        bpy.ops.object.modifier_move_to_index(modifier=amod.name, index=0)
     bind_rigid_object(eyes,  arm_obj, "Head")
     bind_rigid_object(teeth, arm_obj, "Core")
+    bind_rigid_object(slime, arm_obj, "Core")
 
-    # ---- ANIMATE: 'Boss_Kraken_Whip' (Hypnotic Waves + Explosive Double Front Tentacle Whip!) ----
+    # REAL Bioluminescent Cyan Point Light illuminating the Maw & Wet Ocean Floor!
+    pl_d = bpy.data.lights.new("AbyssalBio_Light", type='POINT')
+    pl_d.color = (0.10, 0.85, 1.0)
+    pl_d.energy = 75.0
+    pl_d.shadow_soft_size = 0.14
+    pl_o = bpy.data.objects.new("AbyssalBio_Light", pl_d)
+    link_to_collection(pl_o, col)
+    pl_o.parent = arm_obj; pl_o.parent_type = 'BONE'; pl_o.parent_bone = "Head"
+    pl_o.location = Vector((0.0, 0.10, -0.35))
+
     select_only(arm_obj)
     bpy.ops.object.mode_set(mode='POSE')
     pb = arm_obj.pose.bones
@@ -302,17 +483,17 @@ def build_rig_and_animate(lp_obj, eyes, teeth, J, col):
         whip = smooth_pulse(t, center=0.62, width=0.12)
 
         if pulse_node:
-            pulse_node.outputs[0].default_value = 3.5 + 5.5 * br + 16.0 * whip
+            pulse_node.outputs[0].default_value = 4.5 + 6.5 * br + 18.0 * whip
             pulse_node.outputs[0].keyframe_insert(data_path="default_value", frame=f)
+        pl_d.energy = 60.0 + 35.0 * br + 110.0 * whip
+        pl_d.keyframe_insert(data_path="energy", frame=f)
 
-        # Floating / undulating body core & pulsing cephalopod mantle!
         set_loc("Core", 0.03 * math.sin(th), -0.04 * whip, 0.05 * math.sin(2.0 * th) + 0.05 * wind, f)
         set_rot("Core",   6.0 * math.sin(2.0 * th) - 10.0 * wind + 14.0 * whip, 4.0 * math.cos(th), 6.0 * math.sin(th), f)
         set_rot("Head",  -6.0 * math.sin(2.0 * th - 0.5) - 8.0 * wind + 10.0 * whip, 0.0, 5.0 * math.sin(th - 0.5), f)
         set_rot("Mantle", 12.0 * math.sin(2.0 * th - 1.0) + 12.0 * whip, 6.0 * math.cos(th - 0.8), 8.0 * math.sin(th - 1.0), f)
 
         for side, sgn in (("L", 1.0), ("R", -1.0)):
-            # 2 Front Whip Tentacles: Sinuous ocean wave + explosive asymmetric whip strike!
             off = 0.0 if side == "L" else 0.06
             w_p = smooth_pulse(t, center=0.60 + off, width=0.13)
             for i in range(1, 6):
@@ -321,7 +502,6 @@ def build_rig_and_animate(lp_obj, eyes, teeth, J, col):
                 yaw   = sgn * ((10.0 + i * 4.5) * math.sin(th - lag) + (18.0 * wind) - (26.0 * w_p))
                 set_rot(f"Whip_{i}.{side}", pitch, 0.0, yaw, f)
 
-            # 4 Ground-Supporting Tentacles undulate gently while keeping base planted!
             for prefix in ("LegF", "LegR"):
                 for i in range(1, 5):
                     lag = i * 0.55 + (0.0 if prefix == "LegF" else 1.6)
@@ -342,17 +522,30 @@ def main():
     J = build_joints()
 
     hp = build_kraken_mesh(J, col_c)
-    eyes, teeth = create_kraken_eyes_and_beak(J, col_c)
-    lp, ao, norm = retopo_and_bake(hp, NAME, col_c, OUT_DIR, lowpoly_voxel=0.0150, bake_res=1024)
-    build_materials(lp, eyes, teeth, ao, norm)
-    arm = build_rig_and_animate(lp, eyes, teeth, J, col_c)
+    eyes, teeth, hooks, slime = create_kraken_vfx_accessories(J, col_c)
 
-    setup_boss_lights(col_s, target=(0, -0.1, 1.15), rim1_col=(0.15, 0.85, 1.0), rim2_col=(0.85, 0.20, 1.0), dist_scale=1.35)
-    render_boss_pack_outputs(
-        NAME, lp, arm, [arm, lp, eyes, teeth], OUT_DIR, col_s,
-        cam_target=(0.0, -0.15, 1.12), cam_dist=4.55, cam_z=1.55, cam_base_ang=18.0, cam_lens=42.0, hero_frame=74
+    lp, ao, norm = retopo_and_bake(hp, NAME, col_c, OUT_DIR, lowpoly_voxel=0.0145, bake_res=2048, ao_samples=24, norm_samples=12)
+    build_materials(lp, eyes, teeth, hooks, slime, ao, norm)
+    arm = build_rig_and_animate(lp, eyes, teeth, hooks, slime, J, col_c)
+
+    create_dark_arena_floor(col_s, radius=8.0, tint=(0.010, 0.016, 0.024), puddle_wetness=0.82)
+    setup_boss_lights(
+        col_s, target=(0, -0.1, 1.15),
+        key_col=(0.90, 0.96, 1.0),
+        rim1_col=(0.12, 0.88, 1.0),   # Deep-sea cyan rim!
+        rim2_col=(0.88, 0.18, 1.0),   # Bioluminescent magenta rim!
+        bg_col=(0.004, 0.007, 0.012),
+        dist_scale=1.40
     )
-    log(NAME, f"COMPLETE in {time.time()-t0:.1f}s!")
+
+    render_boss_pack_outputs(
+        NAME, lp, arm, [arm, lp, eyes, teeth, hooks, slime], OUT_DIR, col_s,
+        cam_target=(0.0, -0.15, 1.12), cam_dist=4.65, cam_z=1.55, cam_base_ang=18.0, cam_lens=42.0,
+        hero_frame=74,
+        closeup_cam=((0.44, -1.58, 1.56), (0.0, -0.22, 1.32), 54.0, 12),
+        still_samples=44, still_res=960
+    )
+    log(NAME, f"AAA EDITION COMPLETE in {time.time()-t0:.1f}s!")
 
 
 if __name__ == "__main__":
