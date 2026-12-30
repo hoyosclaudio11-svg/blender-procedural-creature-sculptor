@@ -42,6 +42,18 @@ Construye criaturas 3D listas para **VFX/Cine en Blender** y para **motores de v
 
 ---
 
+### 4. Hidra Serpiente de 3 Cabezas (`04_hydra_serpent_3heads`)
+- **Anatomía:** Cuerpo ofidio masivo enroscado en el suelo (~4.5 m de largo) con placas ventrales abdominales, espinas dorsales, cola elevada en arpón y tronco musculoso que se trifurca en **3 cuellos sinuosos independientes con capuchas de cobra desplegadas** y **3 cabezas de víbora-dragón** (Central Alfa + Izquierda y Derecha en alturas asimétricas).
+- **Detalles VFX:** Escamas en diamante esculpidas en NumPy (**396k vértices** high-poly), **6 ojos ámbar de reptil**, **3 pares de grandes colmillos venenosos curvos** + dientes secundarios, **3 lenguas bífidas rojas** e **hilos elásticos de veneno verde-dorado** que se estiran al abrir cada mandíbula.
+- **Shader de Víbora Iridiscente:** Escamas dorsales verde-esmeralda muy oscuro / obsidiana con transición automática a vientre ocre dorado + brillo húmedo roto.
+- **Animación (`Hydra_Hiss_Strike`, 120 frames @ 24 fps con Motion Blur):** Balanceo ofidio en "8" desfasado en las **3 cabezas** (12 huesos de cuello), mordisco rápido de la Cabeza Central Alfa, silbidos alternados en las laterales, expansión de las 3 capuchas (`Hiss_Hood_Flare`) y cascabeleo de la cola.
+
+| Tríada de Cabezas | Hidra Enroscada | Ataque Alfa (Motion Blur) |
+|---|---|---|
+| ![Hydra Triad](docs/images/04_hydra_triad.png) | ![Hydra Full](docs/images/04_hydra_coiled.png) | ![Hydra Strike](docs/images/04_hydra_strike.png) |
+
+---
+
 ## Arquitectura del Pipeline Procedural (7 Etapas)
 
 ```mermaid
@@ -77,6 +89,10 @@ Consulta la guía técnica completa en [`DOCS_ARQUITECTURA_ESCULTOR.md`](DOCS_AR
 # 3. Crested Stalker VFX con Babas Elásticas y Motion Blur
 & "E:\blender.exe" --factory-startup --background --python "03_crested_stalker_vfx/sculpt_crested_stalker.py"
 & "E:\blender.exe" --factory-startup --background --python "03_crested_stalker_vfx/animate_crested_stalker.py"
+
+# 4. Hidra Serpiente de 3 Cabezas con Veneno Elástico y Ataque Asincrónico
+& "E:\blender.exe" --factory-startup --background --python "04_hydra_serpent_3heads/sculpt_hydra_serpent.py"
+& "E:\blender.exe" --factory-startup --background --python "04_hydra_serpent_3heads/animate_hydra_serpent.py"
 ```
 
 > **Nota sobre rutas en Windows:** Si instalaste Blender en otra carpeta (por ejemplo `C:\Program Files\Blender Foundation\Blender 5.1\blender.exe`), actualiza la variable `set BLENDER=...` dentro de los lanzadores `.bat`.
@@ -108,9 +124,14 @@ blender-procedural-creature-sculptor/
 │   ├── animate_abyssal_hound.py       # Shader obsidiana + solver suelo 3 patas + 1 zarpa
 │   ├── run_sculptor.bat
 │   └── ver_animacion.bat
-└── 03_crested_stalker_vfx/
-    ├── sculpt_crested_stalker.py      # Escultor VFX v4 (cresta triangular, slime, Cloth_Pin)
-    ├── animate_crested_stalker.py     # Animación Roar_Strike_VFX con Motion Blur real
+├── 03_crested_stalker_vfx/
+│   ├── sculpt_crested_stalker.py      # Escultor VFX v4 (cresta triangular, slime, Cloth_Pin)
+│   ├── animate_crested_stalker.py     # Animación Roar_Strike_VFX con Motion Blur real
+│   ├── run_sculptor.bat
+│   └── ver_animacion.bat
+└── 04_hydra_serpent_3heads/
+    ├── sculpt_hydra_serpent.py        # Escultor ofidio de 3 cabezas (396k verts, veneno)
+    ├── animate_hydra_serpent.py       # Animación Hydra_Hiss_Strike (3 cabezas independientes)
     ├── run_sculptor.bat
     └── ver_animacion.bat
 ```
