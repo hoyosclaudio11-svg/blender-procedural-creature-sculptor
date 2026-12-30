@@ -70,6 +70,19 @@ Colección completa de **5 mini-jefes 100% distintos entre sí** construidos sob
 
 ---
 
+### 6. Escultor de Rostros Humanos Realistas — `FaceSculptorPro` (`06_face_sculptor_pro`)
+Motor dedicado de **esculpido facial anatómico continuo** inspirado en el flujo profesional de **CG Boost / Jim Morren** (*Sculpt a Realistic Head in Blender*):
+- **Motor de Pinceles NumPy sobre Malla Continua:** En lugar de pegar tubos sueltos, parte de un **busto Loomis continuo** (cráneo + mandíbula + cuello + hombros) y esculpe directamente con equivalentes matemáticos de los pinceles reales de Blender: `brush_grab()`, `brush_clay_strip()`, `brush_flatten()`, `brush_crease()` y escudo anti-clipping sobre párpados (`push_behind_eyeballs()`).
+- **Anatomía Multi-Resolución (257k verts → 87.7k quads + Shrinkwrap + Bake 2048px):** Planos temporales/craneales, arco superciliar, puente nasal clásico, fosas nasales, labios con arco de Cupido, filtro nasal, mandíbula/mentón, esternocleidomastoideos, clavículas integradas y globos oculares con iris azul-avellana brillante.
+- **Presentación Dual:** Arcilla de estudio CG Boost (rim azul frío + rim naranja cálido) **y** Shader de piel humana realista aterciopelada (SSS rojizo multi-zona, micro-poros Voronoi, cejas sutiles y labios cálidos).
+- **Rig + Shape Keys + Video:** Esqueleto `Chest → Neck → Head`, Shape Keys **`Blink`** (parpadeo natural) y **`Brow_Frown`**, exportación `.blend` + `.glb` y turntable animado de 120 frames @ 24 fps. Soporta flag `--clay-only` para verificación anatómica rápida (~50 s).
+
+| Clay 3/4 (Estudio CG Boost) | Clay Perfil | Piel Realista 3/4 | Close-Up Ojos y Poros |
+|---|---|---|---|
+| ![Face Clay 3/4](docs/images/06_face_clay_34.png) | ![Face Clay Profile](docs/images/06_face_clay_profile.png) | ![Face Skin 3/4](docs/images/06_face_skin_34.png) | ![Face Close-Up](docs/images/06_face_skin_closeup.png) |
+
+---
+
 ## Arquitectura del Pipeline Procedural (7 Etapas)
 
 ```mermaid
@@ -116,6 +129,11 @@ Consulta la guía técnica completa en [`DOCS_ARQUITECTURA_ESCULTOR.md`](DOCS_AR
 & "E:\blender.exe" --factory-startup --background --python "05_rpg_miniboss_pack/boss_03_ash_wyvern.py"
 & "E:\blender.exe" --factory-startup --background --python "05_rpg_miniboss_pack/boss_04_kraken_horror.py"
 & "E:\blender.exe" --factory-startup --background --python "05_rpg_miniboss_pack/boss_05_bone_reaper.py"
+
+# 6. Escultor de Rostros Humanos Realistas (FaceSculptorPro — Clay + Piel + Video MP4)
+& "E:\blender.exe" --factory-startup --background --python "06_face_sculptor_pro/sculpt_realistic_head.py"
+# Modo rápido solo arcilla (~50 segundos para ajustar proporciones):
+& "E:\blender.exe" --factory-startup --background --python "06_face_sculptor_pro/sculpt_realistic_head.py" -- --clay-only
 ```
 
 > **Nota sobre rutas en Windows:** Si instalaste Blender en otra carpeta (por ejemplo `C:\Program Files\Blender Foundation\Blender 5.1\blender.exe`), actualiza la variable `set BLENDER=...` dentro de los lanzadores `.bat`.
@@ -157,15 +175,20 @@ blender-procedural-creature-sculptor/
 │   ├── animate_hydra_serpent.py       # Animación Hydra_Hiss_Strike (3 cabezas independientes)
 │   ├── run_sculptor.bat
 │   └── ver_animacion.bat
-└── 05_rpg_miniboss_pack/
-    ├── rpg_boss_core.py               # Motor compartido multi-estilo (chitin/rock/dragon/flesh/bone)
-    ├── boss_01_arachnid.py            # Mini-Jefe 01: Tejedora del Abismo (Arácnido)
-    ├── boss_02_magma_golem.py         # Mini-Jefe 02: Coloso de Magma (Gólem Volcánico)
-    ├── boss_03_ash_wyvern.py          # Mini-Jefe 03: Guiverno de Ceniza (Dragón Alado)
-    ├── boss_04_kraken_horror.py       # Mini-Jefe 04: Leviatán Tentacular (Kraken Abisal)
-    ├── boss_05_bone_reaper.py         # Mini-Jefe 05: Segador Osario (Demonio Esquelético)
-    └── ver_videos_minijefes.bat       # Menú rápido para reproducir los 5 videos MP4
+├── 05_rpg_miniboss_pack/
+│   ├── rpg_boss_core.py               # Motor compartido multi-estilo (chitin/rock/dragon/flesh/bone)
+│   ├── boss_01_arachnid.py            # Mini-Jefe 01: Tejedora del Abismo (Arácnido)
+│   ├── boss_02_magma_golem.py         # Mini-Jefe 02: Coloso de Magma (Gólem Volcánico)
+│   ├── boss_03_ash_wyvern.py          # Mini-Jefe 03: Guiverno de Ceniza (Dragón Alado)
+│   ├── boss_04_kraken_horror.py       # Mini-Jefe 04: Leviatán Tentacular (Kraken Abisal)
+│   ├── boss_05_bone_reaper.py         # Mini-Jefe 05: Segador Osario (Demonio Esquelético)
+│   └── ver_videos_minijefes.bat       # Menú rápido para reproducir los 5 videos MP4
+└── 06_face_sculptor_pro/
+    ├── sculpt_realistic_head.py       # Motor FaceSculptorPro v2 (pinceles NumPy + piel + parpadeo)
+    ├── run_face_sculptor.bat          # Genera busto completo (Clay + Skin + .blend + .glb + MP4)
+    └── ver_busto.bat                  # Menú para ver video, abrir en Blender o ver renders
 ```
 
 ## Créditos e Inspiración
-Pipeline de texturizado (`AO → Roughness`), pinceles procedurales de piel, *Cloth soft-tissue* y *Slime VFX* inspirados en los tutoriales de **FxForge (Albin Thorburn)**, reimplementados de forma 100% procedural en Python para Blender 5.1+.
+- **Criaturas VFX (`01`–`05`):** Texturizado (`AO → Roughness`), pinceles procedurales de piel, *Cloth soft-tissue* y *Slime VFX* inspirados en los tutoriales de **FxForge (Albin Thorburn)**.
+- **Rostros Realistas (`06_face_sculptor_pro`):** Planos craneales Loomis/Asaro, progresión multi-resolución y flujo de pinceles (`Grab`, `Clay Strips`, `Flatten`, `Crease`) inspirados en **CG Boost / Jim Morren** (*Sculpt a Realistic Head in Blender*), reimplementados 100% en Python + NumPy para Blender 5.1+.
