@@ -247,150 +247,150 @@ def create_kraken_vfx_accessories(J, col):
 
 
 # ==============================================================================
-# AAA DEEP-SEA SHADERS (2K BAKE + BROKEN WET SLIME + BIOLUMINESCENT VEINS!)
+# REALISTIC GIANT-SQUID / KRAKEN MARINE SHADERS (2K BAKE + CHROMATOPHORES!)
 # ==============================================================================
 def build_materials(lp_obj, eyes, teeth, hooks, slime, ao_img, norm_img):
     mat = bpy.data.materials.new(f"{NAME}_KrakenMat")
     nt, bsdf, _ = get_bsdf(mat)
-    tc = nt.nodes.new('ShaderNodeTexCoord'); tc.location = (-1700, 0)
-    ao = nt.nodes.new('ShaderNodeTexImage'); ao.image = ao_img; ao.location = (-1320, 320)
+    tc = nt.nodes.new('ShaderNodeTexCoord'); tc.location = (-1800, 0)
+    geom = nt.nodes.new('ShaderNodeNewGeometry'); geom.location = (-1800, 560)
+    ao = nt.nodes.new('ShaderNodeTexImage'); ao.image = ao_img; ao.location = (-1400, 320)
     nt.links.new(tc.outputs['UV'], ao.inputs['Vector'])
 
-    # Deep Midnight-Indigo / Abyssal Plum Skin with Organic Fleshy Mottling!
-    ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.location = (-940, 380)
-    cr = ramp.color_ramp; cr.interpolation = 'B_SPLINE'
-    cr.elements[0].position = 0.20; cr.elements[0].color = (0.006, 0.003, 0.016, 1.0)    # Abyssal ink creases
-    cr.elements[1].position = 0.90; cr.elements[1].color = (0.145, 0.055, 0.175, 1.0)    # Translucent plum-lavender flesh
-    e1 = cr.elements.new(0.54); e1.color = (0.042, 0.016, 0.088, 1.0)                    # Deep sea-indigo hide
-    nt.links.new(ao.outputs['Color'], ramp.inputs['Fac'])
+    # 1. DORSAL DEEP-SEA SQUID HIDE (Dark Wet Slate-Umber, Bruised Maroon & Oceanic Olive!)
+    dorsal_r = nt.nodes.new('ShaderNodeValToRGB'); dorsal_r.location = (-1020, 440)
+    cr = dorsal_r.color_ramp; cr.interpolation = 'B_SPLINE'
+    cr.elements[0].position = 0.22; cr.elements[0].color = (0.010, 0.008, 0.009, 1.0)    # Deep wet crevice shadow
+    cr.elements[1].position = 0.90; cr.elements[1].color = (0.145, 0.072, 0.058, 1.0)    # Bruised giant-squid rust-maroon
+    e1 = cr.elements.new(0.55); e1.color = (0.052, 0.036, 0.034, 1.0)                    # Dark oceanic slate-umber
+    nt.links.new(ao.outputs['Color'], dorsal_r.inputs['Fac'])
 
+    # Organic Squid Chromatophore Mottling (large damp saltwater blotches + fine speckled spots!)
     mottle = nt.nodes.new('ShaderNodeTexNoise'); mottle.noise_type = 'FBM'
-    mottle.inputs['Scale'].default_value = 6.0; mottle.inputs['Detail'].default_value = 9.0
-    mottle.location = (-1320, 620)
+    mottle.inputs['Scale'].default_value = 4.8; mottle.inputs['Detail'].default_value = 10.0
+    mottle.inputs['Roughness'].default_value = 0.68; mottle.location = (-1400, 680)
     nt.links.new(tc.outputs['Object'], mottle.inputs['Vector'])
-    mr = nt.nodes.new('ShaderNodeValToRGB'); mr.location = (-940, 640)
-    mr.color_ramp.elements[0].position = 0.28; mr.color_ramp.elements[0].color = (0.28, 0.45, 0.65, 1.0)  # Cold cyan-blue deep-sea blotches
-    mr.color_ramp.elements[1].position = 0.72; mr.color_ramp.elements[1].color = (1.00, 0.78, 0.92, 1.0)  # Fleshy crimson-violet tint
+    mr = nt.nodes.new('ShaderNodeValToRGB'); mr.location = (-1020, 700)
+    mr.color_ramp.elements[0].position = 0.28; mr.color_ramp.elements[0].color = (0.28, 0.26, 0.24, 1.0)  # Dark slate-olive blotches
+    mr.color_ramp.elements[1].position = 0.72; mr.color_ramp.elements[1].color = (1.00, 0.86, 0.76, 1.0)  # Pale flesh-ochre mottling
     nt.links.new(mottle.outputs['Fac'], mr.inputs['Fac'])
 
-    _, _, c1a, c1b, c1out = new_mix_rgb(nt, 'MULTIPLY', factor=0.58, loc=(-540, 440))
-    nt.links.new(ramp.outputs['Color'], c1a)
-    nt.links.new(mr.outputs['Color'], c1b)
-    nt.links.new(c1out, bsdf.inputs['Base Color'])
+    # Fine Giant-Squid Chromatophore Freckles (tiny dark rust-brown organic skin dots!)
+    chroma = nt.nodes.new('ShaderNodeTexVoronoi'); chroma.feature = 'F1'
+    chroma.inputs['Scale'].default_value = 42.0; chroma.location = (-1400, 920)
+    nt.links.new(tc.outputs['Object'], chroma.inputs['Vector'])
+    ch_r = nt.nodes.new('ShaderNodeValToRGB'); ch_r.location = (-1020, 920)
+    ch_r.color_ramp.elements[0].position = 0.08; ch_r.color_ramp.elements[0].color = (0.32, 0.14, 0.11, 1.0)
+    ch_r.color_ramp.elements[1].position = 0.34; ch_r.color_ramp.elements[1].color = (1.00, 1.00, 1.00, 1.0)
+    nt.links.new(chroma.outputs['Distance'], ch_r.inputs['Fac'])
 
-    # BROKEN WET SLIME SPECULARITY (Mirror-slick slimy skin with organic wet/tacky variation!)
-    wet_n = nt.nodes.new('ShaderNodeTexNoise'); wet_n.inputs['Scale'].default_value = 12.0; wet_n.inputs['Detail'].default_value = 8.0
-    wet_n.location = (-1320, 60)
+    _, _, d1a, d1b, d1out = new_mix_rgb(nt, 'MULTIPLY', factor=0.68, loc=(-720, 560))
+    nt.links.new(dorsal_r.outputs['Color'], d1a)
+    nt.links.new(mr.outputs['Color'], d1b)
+    _, _, d2a, d2b, d2out = new_mix_rgb(nt, 'MULTIPLY', factor=0.55, loc=(-480, 560))
+    nt.links.new(d1out, d2a)
+    nt.links.new(ch_r.outputs['Color'], d2b)
+
+    # 2. VENTRAL UNDERSIDE & 120+ SUCTION CUPS (Pale Wet Oyster-Beige / Fleshy Corpse-Pink!)
+    sep_n = nt.nodes.new('ShaderNodeSeparateXYZ'); sep_n.location = (-1400, 480)
+    nt.links.new(geom.outputs['Normal'], sep_n.inputs['Vector'])
+    vent_mask = nt.nodes.new('ShaderNodeMapRange'); vent_mask.clamp = True; vent_mask.location = (-1140, 480)
+    vent_mask.inputs['From Min'].default_value = 0.10
+    vent_mask.inputs['From Max'].default_value = -0.55   # Downward-facing undersides & suckers = 1.0!
+    nt.links.new(sep_n.outputs['Z'], vent_mask.inputs['Value'])
+
+    vent_r = nt.nodes.new('ShaderNodeValToRGB'); vent_r.location = (-1020, 200)
+    vent_r.color_ramp.elements[0].position = 0.22; vent_r.color_ramp.elements[0].color = (0.045, 0.025, 0.022, 1.0)
+    vent_r.color_ramp.elements[1].position = 0.88; vent_r.color_ramp.elements[1].color = (0.44,  0.33,  0.29,  1.0)  # Realistic pale squid underside!
+    nt.links.new(ao.outputs['Color'], vent_r.inputs['Fac'])
+
+    _, vfac, va, vb, vout = new_mix_rgb(nt, 'MIX', factor=0.5, loc=(-240, 440))
+    nt.links.new(vent_mask.outputs['Result'], vfac)
+    nt.links.new(d2out, va)
+    nt.links.new(vent_r.outputs['Color'], vb)
+    nt.links.new(vout, bsdf.inputs['Base Color'])
+
+    # 3. REALISTIC BROKEN WET SEAWATER & MUCUS SPECULARITY (Zero neon glow!)
+    wet_n = nt.nodes.new('ShaderNodeTexNoise'); wet_n.inputs['Scale'].default_value = 11.0; wet_n.inputs['Detail'].default_value = 8.0
+    wet_n.location = (-1320, -40)
     nt.links.new(tc.outputs['Object'], wet_n.inputs['Vector'])
-    _, _, r1, r2, rout = new_mix_rgb(nt, 'MULTIPLY', factor=0.62, loc=(-940, 80))
+    _, _, r1, r2, rout = new_mix_rgb(nt, 'MULTIPLY', factor=0.65, loc=(-940, -20))
     nt.links.new(ao.outputs['Color'], r1)
     nt.links.new(wet_n.outputs['Fac'], r2)
 
-    rr = nt.nodes.new('ShaderNodeValToRGB'); rr.location = (-560, 120)
-    rr.color_ramp.elements[0].position = 0.14; rr.color_ramp.elements[0].color = (0.04, 0.04, 0.04, 1.0)
-    rr.color_ramp.elements[1].position = 0.68; rr.color_ramp.elements[1].color = (0.28, 0.28, 0.28, 1.0)
+    rr = nt.nodes.new('ShaderNodeValToRGB'); rr.location = (-560, 20)
+    rr.color_ramp.elements[0].position = 0.14; rr.color_ramp.elements[0].color = (0.05, 0.05, 0.05, 1.0)  # Mirror-wet slime streaks
+    rr.color_ramp.elements[1].position = 0.68; rr.color_ramp.elements[1].color = (0.34, 0.34, 0.34, 1.0)  # Damp marine flesh
     nt.links.new(rout, rr.inputs['Fac'])
     nt.links.new(rr.outputs['Color'], bsdf.inputs['Roughness'])
 
-    bsdf.inputs['Coat Weight'].default_value = 0.96
-    bsdf.inputs['Coat Roughness'].default_value = 0.035
-    bsdf.inputs['Subsurface Weight'].default_value = 0.45
-    bsdf.inputs['Subsurface Scale'].default_value = 0.026
-    bsdf.inputs['Subsurface Radius'].default_value = (0.55, 0.18, 1.0)
+    bsdf.inputs['Coat Weight'].default_value = 0.92
+    bsdf.inputs['Coat Roughness'].default_value = 0.045
+    bsdf.inputs['Specular IOR Level'].default_value = 0.62
+    # Warm fleshy bloody-amber SSS so translucent mantle fins & tentacle edges feel alive!
+    bsdf.inputs['Subsurface Weight'].default_value = 0.38
+    bsdf.inputs['Subsurface Scale'].default_value = 0.024
+    bsdf.inputs['Subsurface Radius'].default_value = (1.0, 0.24, 0.12)
+    bsdf.inputs['Emission Strength'].default_value = 0.0
 
-    # ORGANIC BIOLUMINESCENT DEEP-SEA VEIN NETWORKS + CLUSTERED SPOTS (Not flat polka dots!)
-    vor_v = nt.nodes.new('ShaderNodeTexVoronoi'); vor_v.feature = 'DISTANCE_TO_EDGE'
-    vor_v.inputs['Scale'].default_value = 8.5; vor_v.location = (-1320, -180)
-    nt.links.new(tc.outputs['Object'], vor_v.inputs['Vector'])
-    veins = nt.nodes.new('ShaderNodeValToRGB'); veins.location = (-1020, -160)
-    veins.color_ramp.elements[0].position = 0.00; veins.color_ramp.elements[0].color = (1, 1, 1, 1)
-    veins.color_ramp.elements[1].position = 0.026; veins.color_ramp.elements[1].color = (0, 0, 0, 1)
-    nt.links.new(vor_v.outputs['Distance'], veins.inputs['Fac'])
-
-    # Patchy bio-cluster mask so veins & tiny spots glow in organic constellations!
-    bio_m = nt.nodes.new('ShaderNodeTexNoise'); bio_m.inputs['Scale'].default_value = 3.2; bio_m.inputs['Detail'].default_value = 6.0
-    bio_m.location = (-1320, -380)
-    nt.links.new(tc.outputs['Object'], bio_m.inputs['Vector'])
-    bio_r = nt.nodes.new('ShaderNodeValToRGB'); bio_r.location = (-1020, -380)
-    bio_r.color_ramp.elements[0].position = 0.48; bio_r.color_ramp.elements[0].color = (0, 0, 0, 1)
-    bio_r.color_ramp.elements[1].position = 0.68; bio_r.color_ramp.elements[1].color = (1, 1, 1, 1)
-    nt.links.new(bio_m.outputs['Fac'], bio_r.inputs['Fac'])
-
-    vor_d = nt.nodes.new('ShaderNodeTexVoronoi'); vor_d.feature = 'F1'
-    vor_d.inputs['Scale'].default_value = 18.0; vor_d.location = (-1320, -560)
-    nt.links.new(tc.outputs['Object'], vor_d.inputs['Vector'])
-    dots = nt.nodes.new('ShaderNodeValToRGB'); dots.location = (-1020, -560)
-    dots.color_ramp.elements[0].position = 0.00; dots.color_ramp.elements[0].color = (1, 1, 1, 1)
-    dots.color_ramp.elements[1].position = 0.14; dots.color_ramp.elements[1].color = (0, 0, 0, 1)
-    nt.links.new(vor_d.outputs['Distance'], dots.inputs['Fac'])
-
-    add_bio = nt.nodes.new('ShaderNodeMath'); add_bio.operation = 'MAXIMUM'; add_bio.location = (-740, -280)
-    nt.links.new(veins.outputs['Color'], add_bio.inputs[0])
-    nt.links.new(dots.outputs['Color'],  add_bio.inputs[1])
-
-    mask_bio = nt.nodes.new('ShaderNodeMath'); mask_bio.operation = 'MULTIPLY'; mask_bio.location = (-520, -280)
-    nt.links.new(add_bio.outputs['Value'], mask_bio.inputs[0])
-    nt.links.new(bio_r.outputs['Color'],   mask_bio.inputs[1])
-
-    pulse = nt.nodes.new('ShaderNodeValue'); pulse.name = "KrakenPulse"; pulse.outputs[0].default_value = 9.0
-    pulse.location = (-520, -440)
-    mul = nt.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.location = (-280, -320)
-    nt.links.new(mask_bio.outputs['Value'], mul.inputs[0])
-    nt.links.new(pulse.outputs[0], mul.inputs[1])
-
-    bsdf.inputs['Emission Color'].default_value = (0.08, 0.85, 1.0, 1.0)
-    nt.links.new(mul.outputs['Value'], bsdf.inputs['Emission Strength'])
-
-    # 2048px Normal Map + RIDGED_MULTIFRACTAL Wet Organic Tissue Micro-Bump!
-    ntex = nt.nodes.new('ShaderNodeTexImage'); ntex.image = norm_img; ntex.location = (-1320, -820)
+    # 4. 2048px Normal Map + Organic Slimy Marine Skin Micro-Bump!
+    ntex = nt.nodes.new('ShaderNodeTexImage'); ntex.image = norm_img; ntex.location = (-1320, -420)
     nt.links.new(tc.outputs['UV'], ntex.inputs['Vector'])
-    nmap = nt.nodes.new('ShaderNodeNormalMap'); nmap.inputs['Strength'].default_value = 1.40; nmap.location = (-960, -820)
+    nmap = nt.nodes.new('ShaderNodeNormalMap'); nmap.inputs['Strength'].default_value = 1.45; nmap.location = (-960, -420)
     nt.links.new(ntex.outputs['Color'], nmap.inputs['Color'])
     ridged = nt.nodes.new('ShaderNodeTexNoise'); ridged.noise_type = 'RIDGED_MULTIFRACTAL'
-    ridged.inputs['Scale'].default_value = 68.0; ridged.inputs['Detail'].default_value = 9.0
-    ridged.location = (-960, -1020)
+    ridged.inputs['Scale'].default_value = 64.0; ridged.inputs['Detail'].default_value = 9.0
+    ridged.location = (-960, -620)
     nt.links.new(tc.outputs['Object'], ridged.inputs['Vector'])
-    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.36; bump.inputs['Distance'].default_value = 0.005
-    bump.location = (-500, -860)
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.34; bump.inputs['Distance'].default_value = 0.005
+    bump.location = (-500, -460)
     nt.links.new(ridged.outputs['Fac'], bump.inputs['Height'])
     nt.links.new(nmap.outputs['Normal'], bump.inputs['Normal'])
     nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
 
     lp_obj.data.materials.clear(); lp_obj.data.materials.append(mat)
 
-    # Glossy Abyssal Eyes with Electric Cyan Iris Glow
+    # 5. REALISTIC GIANT-SQUID EYES (Deep Glossy Black Pupil + Wet Golden-Amber Abyssal Iris!)
     emat = bpy.data.materials.new(f"{NAME}_EyesMat")
-    _, ebsdf, _ = get_bsdf(emat)
-    ebsdf.inputs['Base Color'].default_value = (0.01, 0.04, 0.06, 1.0)
+    ent, ebsdf, _ = get_bsdf(emat)
+    lw = ent.nodes.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.32; lw.location = (-720, 220)
+    eramp = ent.nodes.new('ShaderNodeValToRGB'); eramp.location = (-440, 240)
+    eramp.color_ramp.elements[0].position = 0.14; eramp.color_ramp.elements[0].color = (0.005, 0.004, 0.004, 1.0)  # Deep jet-black pupil!
+    eramp.color_ramp.elements[1].position = 0.42; eramp.color_ramp.elements[1].color = (0.52,  0.26,  0.04,  1.0)  # Realistic amber squid iris!
+    ent.links.new(lw.outputs['Facing'], eramp.inputs['Fac'])
+    ent.links.new(eramp.outputs['Color'], ebsdf.inputs['Base Color'])
     ebsdf.inputs['Roughness'].default_value = 0.01
+    ebsdf.inputs['Specular IOR Level'].default_value = 0.95
     ebsdf.inputs['Coat Weight'].default_value = 1.0
-    ebsdf.inputs['Emission Color'].default_value = (0.08, 0.96, 1.0, 1.0)
-    ebsdf.inputs['Emission Strength'].default_value = 11.0
+    ebsdf.inputs['Coat Roughness'].default_value = 0.005
+    ebsdf.inputs['Emission Color'].default_value = (0.65, 0.32, 0.05, 1.0)
+    ebsdf.inputs['Emission Strength'].default_value = 0.55  # Subtle eerie deep-sea glint, NOT neon!
     eyes.data.materials.clear(); eyes.data.materials.append(emat)
 
-    # Ivory-Blackened Razor Lamprey Beak Teeth
+    # 6. STAINED HORN-CHITIN RADIAL BEAK TEETH (Yellowed Bone/Keratin darkening at roots!)
     tmat = bpy.data.materials.new(f"{NAME}_BeakMat")
     _, tbsdf, _ = get_bsdf(tmat)
-    tbsdf.inputs['Base Color'].default_value = (0.76, 0.70, 0.56, 1.0)
-    tbsdf.inputs['Roughness'].default_value = 0.14
-    tbsdf.inputs['Coat Weight'].default_value = 0.80
+    tbsdf.inputs['Base Color'].default_value = (0.58, 0.48, 0.34, 1.0)
+    tbsdf.inputs['Roughness'].default_value = 0.18
+    tbsdf.inputs['Coat Weight'].default_value = 0.78
+    tbsdf.inputs['Subsurface Weight'].default_value = 0.22
     teeth.data.materials.clear(); teeth.data.materials.append(tmat)
 
-    # Glossy Blackened Chitin Whip Grapple-Hooks
+    # 7. DARK SEPIA-BLACK CHITIN WHIP GRAPPLE-HOOKS
     hmat = bpy.data.materials.new(f"{NAME}_HooksMat")
     _, hbsdf, _ = get_bsdf(hmat)
-    hbsdf.inputs['Base Color'].default_value = (0.025, 0.014, 0.028, 1.0)
-    hbsdf.inputs['Roughness'].default_value = 0.12
-    hbsdf.inputs['Coat Weight'].default_value = 0.95
+    hbsdf.inputs['Base Color'].default_value = (0.032, 0.018, 0.012, 1.0)
+    hbsdf.inputs['Roughness'].default_value = 0.14
+    hbsdf.inputs['Coat Weight'].default_value = 0.92
     hooks.data.materials.clear(); hooks.data.materials.append(hmat)
 
-    # Transparent Glossy Deep-Sea Slime Drips
+    # 8. TRANSPARENT GLOSSY OCEAN MUCUS / SALTWATER SLIME DRIPS
     smat = bpy.data.materials.new(f"{NAME}_SlimeMat")
     _, sbsdf, _ = get_bsdf(smat)
-    sbsdf.inputs['Base Color'].default_value = (0.86, 0.96, 1.0, 1.0)
+    sbsdf.inputs['Base Color'].default_value = (0.90, 0.94, 0.90, 1.0)
     sbsdf.inputs['Roughness'].default_value = 0.015
     sbsdf.inputs['IOR'].default_value = 1.38
-    sbsdf.inputs['Transmission Weight'].default_value = 0.94
+    sbsdf.inputs['Transmission Weight'].default_value = 0.95
     sbsdf.inputs['Coat Weight'].default_value = 1.0
     slime.data.materials.clear(); slime.data.materials.append(smat)
 
@@ -445,11 +445,11 @@ def build_rig_and_animate(lp_obj, eyes, teeth, hooks, slime, J, col):
     bind_rigid_object(teeth, arm_obj, "Core")
     bind_rigid_object(slime, arm_obj, "Core")
 
-    # REAL Bioluminescent Cyan Point Light illuminating the Maw & Wet Ocean Floor!
+    # Subtle Storm-Ocean Sea-Mist Point Light (realistic murky sea-blue bounce, NOT neon!)
     pl_d = bpy.data.lights.new("AbyssalBio_Light", type='POINT')
-    pl_d.color = (0.10, 0.85, 1.0)
-    pl_d.energy = 75.0
-    pl_d.shadow_soft_size = 0.14
+    pl_d.color = (0.55, 0.78, 0.82)
+    pl_d.energy = 32.0
+    pl_d.shadow_soft_size = 0.28
     pl_o = bpy.data.objects.new("AbyssalBio_Light", pl_d)
     link_to_collection(pl_o, col)
     pl_o.parent = arm_obj; pl_o.parent_type = 'BONE'; pl_o.parent_bone = "Head"
@@ -485,7 +485,7 @@ def build_rig_and_animate(lp_obj, eyes, teeth, hooks, slime, J, col):
         if pulse_node:
             pulse_node.outputs[0].default_value = 4.5 + 6.5 * br + 18.0 * whip
             pulse_node.outputs[0].keyframe_insert(data_path="default_value", frame=f)
-        pl_d.energy = 60.0 + 35.0 * br + 110.0 * whip
+        pl_d.energy = 24.0 + 10.0 * br + 16.0 * whip
         pl_d.keyframe_insert(data_path="energy", frame=f)
 
         set_loc("Core", 0.03 * math.sin(th), -0.04 * whip, 0.05 * math.sin(2.0 * th) + 0.05 * wind, f)
@@ -528,13 +528,13 @@ def main():
     build_materials(lp, eyes, teeth, hooks, slime, ao, norm)
     arm = build_rig_and_animate(lp, eyes, teeth, hooks, slime, J, col_c)
 
-    create_dark_arena_floor(col_s, radius=8.0, tint=(0.010, 0.016, 0.024), puddle_wetness=0.82)
+    create_dark_arena_floor(col_s, radius=8.0, tint=(0.014, 0.017, 0.019), puddle_wetness=0.80)
     setup_boss_lights(
         col_s, target=(0, -0.1, 1.15),
-        key_col=(0.90, 0.96, 1.0),
-        rim1_col=(0.12, 0.88, 1.0),   # Deep-sea cyan rim!
-        rim2_col=(0.88, 0.18, 1.0),   # Bioluminescent magenta rim!
-        bg_col=(0.004, 0.007, 0.012),
+        key_col=(0.94, 0.90, 0.84),   # Natural storm-daylight key!
+        rim1_col=(0.45, 0.68, 0.84),  # Cold moonlit sea-blue rim!
+        rim2_col=(0.88, 0.68, 0.52),  # Warm ship-lantern / wet specular rim!
+        bg_col=(0.005, 0.007, 0.009),
         dist_scale=1.40
     )
 
