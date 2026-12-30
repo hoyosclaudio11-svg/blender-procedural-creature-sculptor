@@ -54,6 +54,21 @@ Construye criaturas 3D listas para **VFX/Cine en Blender** y para **motores de v
 
 ---
 
+### 5. Pack de 5 Mini-Jefes de RPG de Acción (`05_rpg_miniboss_pack`)
+Colección completa de **5 mini-jefes 100% distintos entre sí** construidos sobre un motor modular compartido (`rpg_boss_core.py`) con esculpido NumPy multi-estilo (`chitin`, `rock`, `dragon`, `flesh`, `bone`), retopo watertight, bake AO+Normal en Cycles, rig + animación de ataque en bucle (120f @ 24fps con Motion Blur) y exportación `.blend` + `.glb` + `.mp4`:
+
+1. **Tejedora del Abismo (`boss_01_arachnid.py`):** Arácnido acorazado de 8 patas articuladas, pedipalpos en guadaña, quelíceros y abdomen bioluminiscente ácido-verde (`Boss_Arachnid_Threat`).
+2. **Coloso de Magma (`boss_02_magma_golem.py`):** Titán monolítico de basalto volcánico de 2.75 m con brazo martillo asimétrico gigante, núcleo ardiente y grietas Voronoi de lava pulsante (`Boss_Golem_Slam`).
+3. **Guiverno de Ceniza (`boss_03_ash_wyvern.py`):** Dragón-guiverno de 3.5 m de envergadura, quilla torácica, membranas alares sólidas carmesí SSS, 32 colmillos y cola con arpón (`Boss_Wyvern_WingRoar`).
+4. **Leviatán Tentacular (`boss_04_kraken_horror.py`):** Horror lovecraftiano abisal con piel húmeda bioluminiscente, pico radial dentado, 4 tentáculos de apoyo y 2 látigos frontales asimétricos (`Boss_Kraken_Whip`).
+5. **Segador Osario (`boss_05_bone_reaper.py`):** Demonio esquelético astado estilo Bloodborne/Souls (2.45 m), costillar hueco con Corazón Espectral cian y guadañas óseas dobles (`Boss_Reaper_CrossSlash`).
+
+| 01. Arácnido Abisal | 02. Coloso de Magma | 03. Guiverno de Ceniza | 04. Leviatán Tentacular | 05. Segador Osario |
+|---|---|---|---|---|
+| ![Boss 01](docs/images/05_boss01_arachnid.png) | ![Boss 02](docs/images/05_boss02_magma_golem.png) | ![Boss 03](docs/images/05_boss03_ash_wyvern.png) | ![Boss 04](docs/images/05_boss04_abyssal_kraken.png) | ![Boss 05](docs/images/05_boss05_bone_reaper.png) |
+
+---
+
 ## Arquitectura del Pipeline Procedural (7 Etapas)
 
 ```mermaid
@@ -93,6 +108,13 @@ Consulta la guía técnica completa en [`DOCS_ARQUITECTURA_ESCULTOR.md`](DOCS_AR
 # 4. Hidra Serpiente de 3 Cabezas con Veneno Elástico y Ataque Asincrónico
 & "E:\blender.exe" --factory-startup --background --python "04_hydra_serpent_3heads/sculpt_hydra_serpent.py"
 & "E:\blender.exe" --factory-startup --background --python "04_hydra_serpent_3heads/animate_hydra_serpent.py"
+
+# 5. Pack de 5 Mini-Jefes de RPG de Acción (cada script esculpe, riggea, anima y genera .glb + .mp4)
+& "E:\blender.exe" --factory-startup --background --python "05_rpg_miniboss_pack/boss_01_arachnid.py"
+& "E:\blender.exe" --factory-startup --background --python "05_rpg_miniboss_pack/boss_02_magma_golem.py"
+& "E:\blender.exe" --factory-startup --background --python "05_rpg_miniboss_pack/boss_03_ash_wyvern.py"
+& "E:\blender.exe" --factory-startup --background --python "05_rpg_miniboss_pack/boss_04_kraken_horror.py"
+& "E:\blender.exe" --factory-startup --background --python "05_rpg_miniboss_pack/boss_05_bone_reaper.py"
 ```
 
 > **Nota sobre rutas en Windows:** Si instalaste Blender en otra carpeta (por ejemplo `C:\Program Files\Blender Foundation\Blender 5.1\blender.exe`), actualiza la variable `set BLENDER=...` dentro de los lanzadores `.bat`.
@@ -129,11 +151,19 @@ blender-procedural-creature-sculptor/
 │   ├── animate_crested_stalker.py     # Animación Roar_Strike_VFX con Motion Blur real
 │   ├── run_sculptor.bat
 │   └── ver_animacion.bat
-└── 04_hydra_serpent_3heads/
-    ├── sculpt_hydra_serpent.py        # Escultor ofidio de 3 cabezas (396k verts, veneno)
-    ├── animate_hydra_serpent.py       # Animación Hydra_Hiss_Strike (3 cabezas independientes)
-    ├── run_sculptor.bat
-    └── ver_animacion.bat
+├── 04_hydra_serpent_3heads/
+│   ├── sculpt_hydra_serpent.py        # Escultor ofidio de 3 cabezas (396k verts, veneno)
+│   ├── animate_hydra_serpent.py       # Animación Hydra_Hiss_Strike (3 cabezas independientes)
+│   ├── run_sculptor.bat
+│   └── ver_animacion.bat
+└── 05_rpg_miniboss_pack/
+    ├── rpg_boss_core.py               # Motor compartido multi-estilo (chitin/rock/dragon/flesh/bone)
+    ├── boss_01_arachnid.py            # Mini-Jefe 01: Tejedora del Abismo (Arácnido)
+    ├── boss_02_magma_golem.py         # Mini-Jefe 02: Coloso de Magma (Gólem Volcánico)
+    ├── boss_03_ash_wyvern.py          # Mini-Jefe 03: Guiverno de Ceniza (Dragón Alado)
+    ├── boss_04_kraken_horror.py       # Mini-Jefe 04: Leviatán Tentacular (Kraken Abisal)
+    ├── boss_05_bone_reaper.py         # Mini-Jefe 05: Segador Osario (Demonio Esquelético)
+    └── ver_videos_minijefes.bat       # Menú rápido para reproducir los 5 videos MP4
 ```
 
 ## Créditos e Inspiración
